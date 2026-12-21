@@ -1,9 +1,8 @@
-import { after } from "next/server";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
+import { AppError } from "@/lib/errors";
 import { clientIp, jsonError } from "@/lib/http";
 import { processPreview, startPreview } from "@/lib/previews";
 import { ensureSession } from "@/lib/session";
-import { AppError } from "@/lib/errors";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -15,15 +14,16 @@ export async function POST(request: Request) {
     const form = await request.formData();
     const styleId = String(form.get("styleId") ?? "");
     const turnstileToken = form.get("turnstileToken");
-    const photos = [await readPhoto(form.get("photo")), await readPhoto(form.get("photo2"))].filter(
-      (photo): photo is Buffer => photo !== null,
-    );
+    const visitorId = form.get("visitorId");
+    const photo = await readPhoto(form.get("photo"));
+    if (!photo) throw new AppError("Upload a photo to continue.");
     const created = await startPreview({
       sessionId,
+      visitorId: typeof visitorId === "string" ? visitorId : undefined,
       ip: clientIp(request.headers),
       styleId,
       turnstileToken: typeof turnstileToken === "string" ? turnstileToken : undefined,
-      files: photos.map((bytes) => ({ bytes })),
+      files: [{ bytes: photo }],
     });
     after(() => {
       void processPreview(created.id);
@@ -35,12 +35,7 @@ export async function POST(request: Request) {
 }
 
 async function readPhoto(value: FormDataEntryValue | null): Promise<Buffer | null> {
-  if (value === null || typeof value === "string") {
-    if (typeof value === "string" && value.length > 0) {
-      throw new AppError("Upload the photo as a file.");
-    }
-    return null;
-  }
+  if (value === null || typeof value === "string") return null;
   if (value.size === 0) return null;
   return Buffer.from(await value.arrayBuffer());
 }

@@ -1,15 +1,11 @@
 import { AppError } from "@/lib/errors";
-import { consumeGenerationBudget, getRateLimitStore } from "@/lib/rate-limit";
 import type { GenerationRequest, GenerationResult, ImageProvider } from "@/lib/providers/types";
 
 const DEFAULT_BASE = "https://generativelanguage.googleapis.com/v1beta";
 
+/** Locked preview model: Nano Banana 3 at 1K. The daily USD circuit breaker lives in previews.ts. */
 export function previewModel(): string {
-  return process.env.GEMINI_PREVIEW_MODEL || "gemini-nano-banana-2.1";
-}
-
-export function printModel(): string {
-  return process.env.GEMINI_PRINT_MODEL || "gemini-nano-banana-2.1";
+  return process.env.GEMINI_PREVIEW_MODEL || "gemini-nano-banana-3";
 }
 
 export function geminiGenerateUrl(model: string, base = process.env.GEMINI_API_BASE || DEFAULT_BASE): string {
@@ -17,8 +13,7 @@ export function geminiGenerateUrl(model: string, base = process.env.GEMINI_API_B
 }
 
 /**
- * Gemini generateContent body for Nano Banana image models.
- * Model ids and imageSize values follow the image-generation docs read 17 Dec 2026.
+ * Gemini generateContent body for Nano Banana 3 (1K preview only).
  */
 export function buildGeminiGenerateBody(request: GenerationRequest): {
   contents: { role: string; parts: unknown[] }[];
@@ -96,11 +91,8 @@ export class GeminiImageProvider implements ImageProvider {
     if (!apiKey) {
       throw new AppError("GEMINI_API_KEY is not set.", 500);
     }
-    const cap = Number(process.env.GEMINI_DAILY_GENERATION_CAP || 40);
-    await consumeGenerationBudget(getRateLimitStore(), Number.isFinite(cap) && cap > 0 ? cap : 40);
-
-    const model = request.imageSize === "4K" ? printModel() : previewModel();
-    const timeoutMs = request.imageSize === "4K" ? 180_000 : 70_000;
+    const model = previewModel();
+    const timeoutMs = 70_000;
     const response = await this.fetchImpl(geminiGenerateUrl(model), {
       method: "POST",
       headers: {

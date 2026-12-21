@@ -1,5 +1,5 @@
-import { PRODUCT } from "@/lib/product";
 import { AppError } from "@/lib/errors";
+import { getFrame, PRODUCT, quoteOrder, type OrderSelection } from "@/lib/product";
 import type { ShippingAddress } from "@/lib/types";
 
 export type ArteloDesign = {
@@ -8,9 +8,9 @@ export type ArteloDesign = {
 
 export type ArteloProductInfo = {
   catalogProductId: typeof PRODUCT.artelo.catalogProductId;
-  size: typeof PRODUCT.artelo.size;
+  size: typeof PRODUCT.sizeApi;
   orientation: typeof PRODUCT.artelo.orientation;
-  frameColor: typeof PRODUCT.artelo.frameColor;
+  frameColor: "BlackOak" | "NaturalOak";
   paperType: typeof PRODUCT.artelo.paperType;
   includeFramingService: boolean;
   includeHangingPins: boolean;
@@ -72,34 +72,39 @@ export function resolveArteloMode(): ArteloMode {
   };
 }
 
-export function artworkUrlForPreview(previewId: string): string {
-  const base = (
-    process.env.PRINT_IMAGE_PUBLIC_BASE_URL ||
-    process.env.NEXT_PUBLIC_APP_URL ||
-    "http://localhost:3000"
-  ).replace(/\/$/, "");
-  return `${base}/api/previews/${previewId}/image?variant=print`;
-}
-
+/**
+ * Artelo productInfo payload for a paid Posterlab order.
+ * Black frame maps to Artelo's BlackOak enum; Natural Oak maps to NaturalOak.
+ * A 2-pack is ONE item with quantity 2 to the same US address; unitPrice is half of $149.
+ */
 export function buildArteloCreateOrder(input: {
   orderId: string;
   createdAt: string;
   shipping: ShippingAddress;
   artworkUrl: string;
   isTestOrder: boolean;
+  selection: OrderSelection;
+  styleName?: string;
 }): ArteloCreateOrderRequest {
+  const quote = quoteOrder(input.selection, input.styleName);
+  const frame = getFrame(input.selection.frame);
+  const framedProduct = {
+    ...PRODUCT.artelo,
+    size: PRODUCT.sizeApi,
+    frameColor: frame.arteloFrameColor,
+    designs: [{ sourceImage: { url: input.artworkUrl } }],
+  } as ArteloProductInfo;
   return {
     orderId: input.orderId,
     createdAt: input.createdAt,
     currency: "USD",
-    total: PRODUCT.priceUsd,
+    total: quote.valueDollars,
     shippingCost: 0,
     tax: 0,
     isTestOrder: input.isTestOrder,
     channelName: "Posterlab",
     companyName: "Posterlab",
-    instructions:
-      "Custom AI portrait. Single framed 12x16 poster in an oak frame. Hold for review if the integration is not in live mode.",
+    instructions: "Custom AI-created pet portrait. 12×16 framed print. Printed & framed in the USA.",
     customerAddress: {
       name: input.shipping.name,
       email: input.shipping.email,
@@ -114,12 +119,9 @@ export function buildArteloCreateOrder(input: {
     items: [
       {
         orderItemId: `${input.orderId}-1`.slice(0, 40),
-        quantity: 1,
-        unitPrice: PRODUCT.priceUsd,
-        productInfo: {
-          ...PRODUCT.artelo,
-          designs: [{ sourceImage: { url: input.artworkUrl } }],
-        },
+        quantity: quote.frameCount,
+        unitPrice: quote.arteloUnitPriceDollars,
+        productInfo: framedProduct,
       },
     ],
   };
@@ -146,10 +148,11 @@ export async function createArteloOrder(
   }
 
   const artworkUrl = payload.items[0]?.productInfo.designs[0]?.sourceImage.url ?? "";
-  if (isLocalArtworkUrl(artworkUrl)) {
+  if (isLocalArtworkUrl(artworkUrl) || !artworkUrl.startsWith("https://")) {
     throw new AppError(
-      "Artelo needs a publicly reachable print file. Set PRINT_IMAGE_PUBLIC_BASE_URL to an https URL Artelo can download.",
+      "Artelo needs a publicly reachable https print file. Set PRINT_IMAGE_PUBLIC_BASE_URL to an https URL Artelo can download.",
       400,
+      "PRINT_URL_NOT_PUBLIC",
     );
   }
 
@@ -173,7 +176,7 @@ export async function createArteloOrder(
     parsed = {};
   }
   if (!response.ok || !parsed.id) {
-    throw new AppError(`Artelo rejected the order (${response.status}).`, 502);
+    throw new AppError(`Artelo rejected the order (${response.status}).`, 502, "ARTELO_REJECTED");
   }
   return {
     mode: "api",
@@ -182,4 +185,28 @@ export async function createArteloOrder(
     isTestOrder: mode.isTestOrder,
     orderId: parsed.orderId ?? payload.orderId,
   };
+}
+
+/**
+ * Poll the print partner for delivery state. The daily retention cron uses this to
+ * start the "30 days after delivery" deletion clock for live Artelo orders.
+ * https://www.artelo.com/artelo-api/documentation/orders/get-by-id
+ */
+export async function getArteloOrderStatus(
+  arteloOrderId: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ id: string; status: string } | null> {
+  const apiKey = process.env.ARTELO_API_KEY;
+  if (!apiKey) return null;
+  const base = (process.env.ARTELO_API_BASE || "https://www.artelo.com/api/open").replace(/\/$/, "");
+  const response = await fetchImpl(`${base}/orders/get-by-id?orderId=${encodeURIComponent(arteloOrderId)}`, {
+    headers: { Authorization: `Bearer ${apiKey}` },
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!response.ok) {
+    throw new AppError(`Artelo order lookup failed (${response.status}).`, 502, "ARTELO_LOOKUP_FAILED");
+  }
+  const parsed = (await response.json()) as { id?: string; status?: string };
+  if (!parsed.id || !parsed.status) return null;
+  return { id: parsed.id, status: parsed.status };
 }

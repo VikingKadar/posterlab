@@ -1,21 +1,57 @@
-import {
-  artworkUrlForPreview,
-  buildArteloCreateOrder,
-  createArteloOrder,
-} from "@/lib/artelo";
-import { AppError, safeErrorMessage } from "@/lib/errors";
+import { buildArteloCreateOrder, createArteloOrder } from "@/lib/artelo";
+import { publicOrigin } from "@/lib/env";
+import { safeErrorMessage } from "@/lib/errors";
+import { buildGiftRevealPdf } from "@/lib/gift-reveal";
 import { posterlabOrderId } from "@/lib/ids";
-import { toPrintFile } from "@/lib/images";
 import { readJob, withJobLock, writeJob } from "@/lib/jobs";
-import { getImageProvider } from "@/lib/providers";
+import { parseOrderSelection, PRODUCT, quoteOrder } from "@/lib/product";
+import { signedPrintUrl } from "@/lib/signed-url";
 import { readDataFile, writeDataFile } from "@/lib/storage";
 import { getStyle } from "@/lib/styles";
-import type { ImageMimeType, PreviewJob, ShippingAddress } from "@/lib/types";
+import { upscaleApprovedPreview } from "@/lib/topaz";
+import { dispatchTrackingEvent, newEventId } from "@/lib/tracking";
+import type { PreviewJob, ShippingAddress } from "@/lib/types";
 
 export type FulfillmentResult =
   | { ok: true; job: PreviewJob; duplicate: boolean }
   | { ok: false; retry: boolean; error: string };
 
+async function maybeSendOrderCompleted(job: PreviewJob): Promise<void> {
+  if (job.checkout?.mode !== "stripe") return;
+  if (job.orderTracking?.sentAt) return;
+  const selection = job.checkout.selection;
+  const style = getStyle(job.styleId);
+  const quote = quoteOrder(selection, style?.name);
+  const eventId = job.orderTracking?.purchaseEventId ?? newEventId();
+  const origin = publicOrigin();
+  const visitor = job.visitorId || job.sessionId;
+  await dispatchTrackingEvent({
+    event: "order_completed",
+    eventId,
+    distinctId: visitor,
+    properties: {
+      value: quote.valueDollars,
+      currency: "USD",
+      order_id: posterlabOrderId(job.id),
+      style: job.styleId,
+      frame: selection.frame,
+      pack: selection.pack,
+      digital_bump: selection.digitalBump,
+    },
+    url: `${origin}/success?session_id=${encodeURIComponent(job.checkout.sessionId)}`,
+    userData: { email: job.shipping?.email, visitorId: visitor },
+  });
+  job.orderTracking = { purchaseEventId: eventId, sentAt: new Date().toISOString() };
+  await writeJob(job);
+}
+
+/**
+ * Post-payment fulfilment, idempotent under retries:
+ * 1) Gift Reveal PDF generated immediately from the approved preview.
+ * 2) Topaz Image Upscale of that EXACT stored preview → 3675×4875 @ 300 DPI master.
+ * 3) Artelo order (test mode unless explicitly live) with a signed short-lived print URL.
+ * No image is regenerated after payment.
+ */
 export async function fulfillPaidPreview(input: {
   previewId: string;
   stripeSessionId: string;
@@ -26,88 +62,105 @@ export async function fulfillPaidPreview(input: {
   return withJobLock(input.previewId, async () => {
     const job = await readJob(input.previewId);
     if (!job) return { ok: false, retry: false, error: "Unknown preview." };
-    if (job.status !== "ready" || !job.preview) {
-      return { ok: false, retry: false, error: "The preview is not ready to order." };
+    if (job.status !== "ready" || !job.preview || !job.originalPreview) {
+      return { ok: false, retry: false, error: "The approved preview is not available." };
     }
-    if (job.artelo) return { ok: true, job, duplicate: true };
+    if (job.artelo) {
+      await maybeSendOrderCompleted(job);
+      return { ok: true, job, duplicate: true };
+    }
 
-    const paidAt = input.paidAt ?? new Date().toISOString();
-    job.paidAt = job.paidAt ?? paidAt;
+    const selection = parseOrderSelection(job.checkout?.selection ?? {});
+    const style = getStyle(job.styleId);
+    if (!style) return { ok: false, retry: false, error: "That style is no longer available." };
+    const quote = quoteOrder(selection, style.name);
+    const nowIso = new Date().toISOString();
+    const paidAt = job.paidAt ?? input.paidAt ?? nowIso;
+    job.paidAt = paidAt;
     job.shipping = input.shipping;
-    job.checkout = {
-      mode: input.checkoutMode,
-      sessionId: input.stripeSessionId,
-      url: job.checkout?.url ?? "",
-    };
+    if (!job.checkout) {
+      job.checkout = {
+        mode: input.checkoutMode,
+        sessionId: input.stripeSessionId,
+        url: "",
+        eventId: "",
+        selection,
+        amountCents: quote.amountCents,
+      };
+    }
     job.fulfillmentStatus = "generating";
     job.fulfillmentError = undefined;
-    job.updatedAt = new Date().toISOString();
+    job.updatedAt = nowIso;
     await writeJob(job);
 
     try {
-      const style = getStyle(job.styleId);
-      if (!style) throw new AppError("That style is no longer available.");
-      let relativePath = job.print?.relativePath;
-      let providerName = job.provider;
-      let model = job.model;
-      if (!relativePath) {
-        const images = [];
-        for (const file of job.uploads) {
-          images.push({
-            mimeType: file.mimeType as ImageMimeType,
-            bytes: await readDataFile(file.relativePath),
-          });
-        }
-        const provider = getImageProvider();
-        const generated = await provider.generate({
-          label: style.name,
-          prompt: style.prompt,
-          images,
-          imageSize: "4K",
+      const originalBytes = await readDataFile(job.originalPreview.relativePath);
+      const orderId = posterlabOrderId(job.id);
+
+      // 1) Free printable Gift Reveal — available on the confirmation page immediately.
+      if (!job.giftReveal) {
+        const pdf = await buildGiftRevealPdf({
+          styleName: style.name,
+          frame: selection.frame,
+          previewBytes: originalBytes,
+          variant: "sneak",
+          deliveryWindowDates: process.env.GIFT_REVEAL_DELIVERY_WINDOW_DATES || undefined,
+          orderNumber: orderId,
         });
-        const printBytes = await toPrintFile(generated.bytes);
-        relativePath = `prints/${job.id}.jpg`;
-        await writeDataFile(relativePath, printBytes);
-        providerName = generated.provider;
-        model = generated.model;
-        job.print = { relativePath, mimeType: "image/jpeg", bytes: printBytes.length };
-        job.provider = providerName;
-        job.model = model;
+        const relativePath = `gifts/${job.id}.pdf`;
+        await writeDataFile(relativePath, Buffer.from(pdf));
+        job.giftReveal = { relativePath, mimeType: "application/pdf", bytes: pdf.byteLength };
         job.updatedAt = new Date().toISOString();
         await writeJob(job);
       }
 
-      const orderId = posterlabOrderId(job.id);
-      const arteloBody = buildArteloCreateOrder({
+      // 2) Post-purchase upscale of the exact approved preview — never regenerate the portrait.
+      if (!job.print) {
+        const upscaled = await upscaleApprovedPreview(originalBytes);
+        const relativePath = `prints/${job.id}.jpg`;
+        await writeDataFile(relativePath, upscaled.bytes);
+        job.print = { relativePath, mimeType: "image/jpeg", bytes: upscaled.bytes.length };
+        job.printMeta = {
+          width: PRODUCT.printWidth,
+          height: PRODUCT.printHeight,
+          dpi: PRODUCT.printDpi,
+          upscaleProvider: upscaled.provider,
+          model: upscaled.model,
+          processId: upscaled.processId,
+        };
+        job.updatedAt = new Date().toISOString();
+        await writeJob(job);
+      }
+
+      // 3) Print partner order. Mock unless a key is configured; live only with explicit flag.
+      const artworkUrl = signedPrintUrl(job.id);
+      const body = buildArteloCreateOrder({
         orderId,
         createdAt: paidAt,
         shipping: input.shipping,
-        artworkUrl: artworkUrlForPreview(job.id),
+        artworkUrl,
         isTestOrder: true,
+        selection,
+        styleName: style.name,
       });
-      const artelo = await createArteloOrder(arteloBody);
+      const artelo = await createArteloOrder(body);
+      job.artelo = artelo;
+      job.fulfillmentStatus = "ordered";
+      job.fulfillmentError = undefined;
+      job.paidAt = job.paidAt ?? paidAt;
+      job.updatedAt = new Date().toISOString();
+      await writeJob(job);
 
-      const fresh = await readJob(job.id);
-      if (!fresh) return { ok: false, retry: true, error: "The order record disappeared." };
-      fresh.provider = providerName;
-      fresh.model = model;
-      fresh.artelo = artelo;
-      fresh.fulfillmentStatus = "ordered";
-      fresh.fulfillmentError = undefined;
-      fresh.paidAt = fresh.paidAt ?? paidAt;
-      fresh.updatedAt = new Date().toISOString();
-      await writeJob(fresh);
-      return { ok: true, job: fresh, duplicate: false };
+      await maybeSendOrderCompleted(job);
+      return { ok: true, job, duplicate: false };
     } catch (error) {
-      const fresh = await readJob(job.id);
-      if (fresh) {
-        fresh.fulfillmentStatus = "failed";
-        fresh.fulfillmentError = safeErrorMessage(error);
-        fresh.updatedAt = new Date().toISOString();
-        await writeJob(fresh);
-      }
-      const retry = !(error instanceof AppError) || error.status >= 500;
-      return { ok: false, retry, error: safeErrorMessage(error) };
+      const message = safeErrorMessage(error);
+      job.fulfillmentStatus = "failed";
+      job.fulfillmentError = message;
+      job.updatedAt = new Date().toISOString();
+      await writeJob(job);
+      // The customer has paid: let Stripe retry this webhook while the job is recoverable.
+      return { ok: false, retry: true, error: message };
     }
   });
 }

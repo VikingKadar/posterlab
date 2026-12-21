@@ -1,0 +1,70 @@
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "How long does delivery take?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Most Posterlab orders arrive within {{DELIVERY_WINDOW}} of ordering. Every portrait is printed and framed to order in the USA, then shipped free with tracking to any US address. For Valentine's Day, order by {{ORDER_BY_DATE}}. Ordering later? You still get a printable Gift Reveal instantly, so there is something to give on the day."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How does the free preview work?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Upload a photo of your dog or cat, choose The Gallery, The Scandinavian or The Royal, and Posterlab shows your portrait in a frame within seconds. Previews are free, with up to two per person. You only pay if you order, and the portrait we print is exactly the preview you approved."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What size is the portrait, and what frame does it come in?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Every Posterlab portrait is 12×16 inches, printed on archival matte paper and set in a solid wood frame in Black or Natural Oak. It arrives ready to hang. The price is $99 with free US shipping, or $114 with the high-resolution digital file included."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Which styles can I choose from?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Posterlab offers three styles. The Gallery is a classic dark oil-painting look with warm museum light. The Scandinavian is bright, minimal and warm white, made for modern homes. The Royal dresses your pet in an aristocratic uniform: funny at first, surprisingly dignified on the wall. You get two free previews."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What kind of photo works best?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Use a sharp photo taken in daylight, with the camera at your pet's eye level and their whole face visible. A photo from any recent smartphone works well. Avoid dark, blurry or heavily filtered shots. The clearer the eyes and fur, the more detail Posterlab can bring into your portrait."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What if my portrait arrives damaged?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "If your frame or print arrives damaged or defective, email a photo of it to {{SUPPORT_EMAIL}} within {{DAMAGE_CLAIM_DAYS}} days of delivery, and Posterlab will send a free replacement. Because every portrait is made to order from your own photo, we can't accept returns for a change of mind."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What happens to my photo?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Posterlab uses your photo only to make your portrait. If you don't order, your photo and preview are deleted automatically within 24 to 72 hours. If you do order, we keep them for 30 days so we can print, ship and fix any problem with your order, then we delete them for good."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Where are Posterlab portraits printed and framed?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Every Posterlab portrait is printed and framed in the USA by our US production partner, then shipped to your door. Posterlab is a Swedish design studio, so the styles are designed in Sweden while your portrait is made close to home. That means faster delivery and no customs fees."
+      }
+    }
+  ]
+}
