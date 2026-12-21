@@ -1,0 +1,169 @@
+{
+  "_meta": {
+    "brand": "Posterlab",
+    "locale": "en-US",
+    "version": "2026-12-21",
+    "owner": "Viking",
+    "notes": "Paste-ready strings for the Next.js site. Keys are stable; values are final copy. {{PLACEHOLDERS}} must be filled from real data (fulfillment timelines, order state). Never ship a placeholder as live text. Conditional strings: use upload.error_too_dark / error_too_blurry / error_no_pet only if the backend actually detects that state; use error_generic only if a failed generation really does not count against the 2-preview limit.",
+    "placeholders": {
+      "{{ORDER_BY_DATE}}": "Last day to order framed for Valentine's delivery, e.g. 'Feb 3'. Must come from real Artelo production + carrier times.",
+      "{{DELIVERY_WINDOW}}": "Real delivery window, e.g. '5–8 business days'.",
+      "{{STYLE_NAME}}": "The Gallery | The Scandinavian | The Royal",
+      "{{PREVIEWS_LEFT}}": "1 or 2",
+      "{{TOTAL}}": "Live order total from Stripe, e.g. '$99'",
+      "{{MAX_UPLOAD_MB}}": "Upload size limit set in code"
+    }
+  },
+
+  "hero": {
+    "eyebrow": "Valentine's Day Gift · Printed & Framed in the USA",
+    "h1": "Their favorite face, framed for Valentine's.",
+    "h1_alternates": [
+      "For you two. And the one between you.",
+      "The Valentine's gift that stays on the wall."
+    ],
+    "subhead": "Upload a photo of your dog or cat and see it as a framed gallery portrait in seconds. Printed, framed and shipped free across the US.",
+    "price_anchor": "$99 · 12×16\" Solid Wood Frame · Free US Shipping",
+    "cta_primary": "Preview Your Pet Free",
+    "cta_microcopy": "No payment to preview.",
+    "trust_row": [
+      "Free preview before you pay",
+      "Printed & framed in the USA",
+      "Free US shipping"
+    ],
+    "deadline_note": "Order by {{ORDER_BY_DATE}} for Valentine's delivery."
+  },
+
+  "styles": {
+    "section_title": "Three styles. One of them is obviously them.",
+    "section_subtitle": "Pick the one that fits their pet and their home.",
+    "items": [
+      {
+        "id": "gallery",
+        "name": "The Gallery",
+        "tagline": "Old-master light, warm and deep.",
+        "description": "A classic dark oil-painting look with soft shadows and museum warmth.",
+        "best_for": "Homes with wood, leather and lamplight. Pets with a serious face."
+      },
+      {
+        "id": "scandinavian",
+        "name": "The Scandinavian",
+        "tagline": "Bright, quiet, unmistakably them.",
+        "description": "Warm white space, soft tones and clean lines — the way a portrait hangs in a Stockholm apartment.",
+        "best_for": "Light, modern homes and anyone who styles their shelves."
+      },
+      {
+        "id": "royal",
+        "name": "The Royal",
+        "tagline": "Their rightful title, finally.",
+        "description": "Your pet in full aristocratic uniform. Funny for a second, then strangely majestic.",
+        "best_for": "The pet who already runs the house. Partners who laugh out loud."
+      }
+    ]
+  },
+
+  "frame_selector": {
+    "label": "Frame",
+    "options": [
+      {
+        "id": "black",
+        "name": "Black",
+        "default": true,
+        "description": "Sharp and gallery-clean."
+      },
+      {
+        "id": "oak",
+        "name": "Natural Oak",
+        "default": false,
+        "description": "Light, warm wood with a Scandinavian feel."
+      }
+    ]
+  },
+
+  "upload": {
+    "title": "Pick the photo they'd pick.",
+    "dropzone": "Drop a photo here or tap to choose",
+    "button": "Upload Photo",
+    "formats": "JPG, PNG or HEIC · up to {{MAX_UPLOAD_MB}} MB",
+    "best_results_title": "Best results",
+    "best_results": [
+      "Daylight, ideally near a window",
+      "Camera at your pet's eye level",
+      "Sharp focus on the eyes",
+      "Their whole face in the frame"
+    ],
+    "avoid_title": "Avoid",
+    "avoid": [
+      "Dark or night photos",
+      "Blurry or motion shots",
+      "Heavy filters",
+      "Faces cut off or hidden"
+    ],
+    "privacy_promise": "Your photo is automatically deleted within 24–72 hours if you don't order.",
+    "previews_left": "{{PREVIEWS_LEFT}} of 2 free previews left",
+    "error_too_dark": "This one's a little dark. Try a photo taken in daylight.",
+    "error_too_blurry": "We can't see enough detail here. Try a sharper photo.",
+    "error_no_pet": "We couldn't find a pet in this photo. Try one where their face is clearly visible.",
+    "error_generic": "Something went wrong on our side. Your free preview wasn't used — please try again."
+  },
+
+  "loading": {
+    "status_lines": [
+      "Finding their best side…",
+      "Setting the light for {{STYLE_NAME}}…",
+      "Hanging it on the wall…"
+    ],
+    "quality_facts": [
+      "12×16 inches, sized for a real wall — not a shelf.",
+      "Printed on archival matte paper. No glare, no shine.",
+      "Set in a solid wood frame, ready to hang.",
+      "Printed & framed in the USA. Shipped free."
+    ]
+  },
+
+  "preview_result": {
+    "title": "There they are.",
+    "subtitle": "{{STYLE_NAME}} · 12×16\" · Framed",
+    "cta_primary": "Frame This One — $99",
+    "cta_secondary": "Try Another Style",
+    "cta_secondary_note": "{{PREVIEWS_LEFT}} free preview left",
+    "limit_reached": "That's both free previews. Pick your favorite and make it real.",
+    "approval_note": "The portrait we print is exactly the preview you see here."
+  },
+
+  "checkout": {
+    "title": "Your order",
+    "line_item": "12×16\" Framed Portrait — {{STYLE_NAME}}",
+    "line_item_price": "$99",
+    "shipping_label": "Shipping",
+    "shipping_value": "Free",
+    "gift_reveal_label": "Printable Gift Reveal",
+    "gift_reveal_value": "Free · instant after checkout",
+    "bumps": {
+      "digital_file": {
+        "title": "Add the High-Resolution Digital File",
+        "price": "+$15",
+        "body": "Delivered instantly. Print extra copies, set it as your lock screen or send it to the family group chat."
+      },
+      "two_pack": {
+        "title": "Make it a 2-Pack",
+        "price": "$149 (Save $49)",
+        "body": "Two 12×16\" framed portraits, shipped together to one US address. One for each pet — or one for them and one for you."
+      }
+    },
+    "pay_button": "Place Order · {{TOTAL}}",
+    "under_button": [
+      "Secure checkout by Stripe",
+      "Printed & framed in the USA · Free US shipping",
+      "Order by {{ORDER_BY_DATE}} for Valentine's delivery"
+    ],
+    "ship_to_note": "We currently ship to US addresses only."
+  },
+
+  "exit_intent": {
+    "title": "Not ready for a frame?",
+    "body": "Get the high-resolution digital file for $29 and print it your way. The framed portrait stays $99 whenever you're ready.",
+    "cta_primary": "Get the Digital File — $29",
+    "cta_dismiss": "No thanks, keep looking"
+  }
+}

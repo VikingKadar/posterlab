@@ -63,3 +63,13 @@ Read the relevant skill before working in its domain:
 - `tracking-events` — 8 events, PostHog + Meta Pixel/CAPI dedup, Berghs UTM rules
 - `margin-calc` — Artelo + Swedish Stripe USD margin model & Meta CPA stop rules
 - `seo-geo` — Berghs GEO (40–60 word citable answers) & E-E-A-T standards
+
+## v2.1 Locked Updates (Dec 21, 2026 — Claude + ChatGPT Astra 6.3 sync)
+- **Ready US English copy:** Use `content/site-copy.json` (all site copy) and `content/faq-schema.json` (8 GEO FAQs, FAQPage JSON-LD) as the source of truth for UI text. Ad hooks: `docs/copy/meta-ads.md`. Gift Reveal PDF + emails: `docs/copy/gift-reveal-and-emails.md`.
+- **FTC check before shipping:** Verify Artelo's 12×16" Black / Natural Oak frame material. Only keep "solid wood frame" if Artelo confirms solid wood; otherwise write "wood frame".
+- **2-pack savings = $49** ($99×2 = $198 vs $149; the second frame costs +$50). Never write "$50 off".
+- **Internal CVR target: 4% visit→purchase** at $1.20 CPC (~90% click-to-visit → ~$1.33 per visit). **Contribution per Click** is a primary KPI.
+- **Week-1 cashflow check:** 25–40 orders = ~8,560–13,696 kr Artelo spend. Verify the Stripe USD payout cycle before scaling past the 10,000 kr buffer.
+- **Post-cutoff test (Feb 4–14):** Digital-to-Physical Upgrade ($29 + $85 = $114, ~$66.67 combined contribution). $29 digital-only stays strictly out of the main pre-cutoff flow.
+- **Optimization priority #1:** Ad creative & CPA ($1 lower CPA ≈ 1,000 kr per 100 orders), then preview→purchase, then 2-pack, then digital bump.
+- Strategy tools: `docs/strategy/posterlab-calculator.html` (interactive margin/AI-cost/decision calculator).

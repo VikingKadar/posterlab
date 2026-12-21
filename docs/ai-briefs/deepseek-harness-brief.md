@@ -92,3 +92,12 @@ Känsla: *Skandinavisk gallerikänsla möter amerikansk presentkultur* (varm, re
 5. **Task 5 — Integritet & QA:** Lägg in auto-radering (24–72h / 30d), skriv röktest för hela flödet och öppna en ren PR för granskning av Viking + Claude.
 
 **Vad du INTE ska göra:** Aktivera aldrig live-annonser, riktiga Stripe-debiteringar, riktiga Artelo-ordrar, kundmejl eller PR-merge utan Vikings uttryckliga OK. Ändra inte priser, stilar eller FTC-regler på egen hand.
+
+---
+
+## 6. v2.1-uppdatering (21 dec 2026) — Använd färdig copy & låsta korrigeringar
+- **Färdig US English-copy:** Hämta ALL UI-text från `content/site-copy.json` och FAQ (JSON-LD `FAQPage`) från `content/faq-schema.json`. Skriv inte egen copy.
+- **FTC-koll:** Verifiera Artelos ramspec (12×16" Svart/Natural Oak). Behåll "solid wood frame" endast om Artelo bekräftar massivt trä, annars "wood frame".
+- **2-pack:** Visa "Save $49" ($198 vs $149) — aldrig "$50 off".
+- **KPI:** Internt mål 4 % besök→köp vid $1,20 CPC (~$1,33/besök). Logga data så att Contribution per Click kan räknas (klick, besök, order, bidrag).
+- **Efter cutoff (4–14 feb):** Förbered (men aktivera inte) Digital-to-Physical Upgrade: $29 digital + $85 uppgradering = $114. $29 får aldrig synas i huvudflödet före cutoff.
