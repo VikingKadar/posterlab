@@ -18,6 +18,11 @@ export class MockImageProvider implements ImageProvider {
   readonly name = "mock" as const;
 
   async generate(request: GenerationRequest): Promise<GenerationResult> {
+    // QA/dev only: lets the trust-building loading screen be observed with the free mock provider.
+    const delayMs = Number(process.env.MOCK_PROVIDER_DELAY_MS || 0);
+    if (Number.isFinite(delayMs) && delayMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
     const width = request.imageSize === "4K" ? 1200 : 720;
     const height = request.imageSize === "4K" ? 1600 : 960;
     const label = escapeXml(request.label);

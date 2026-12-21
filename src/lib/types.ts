@@ -1,3 +1,5 @@
+import type { OrderSelection } from "@/lib/product";
+
 export type ImageMimeType = "image/jpeg" | "image/png" | "image/webp";
 
 export type StoredFile = {
@@ -29,40 +31,71 @@ export type ArteloOrderRecord = {
   orderId: string;
 };
 
+export type PrintMeta = {
+  width: number;
+  height: number;
+  dpi: number;
+  upscaleProvider: "topaz" | "local";
+  model: string;
+  processId?: string;
+};
+
+export type CheckoutRecord = {
+  mode: "stripe" | "mock";
+  sessionId: string;
+  url: string;
+  eventId: string;
+  selection: OrderSelection;
+  amountCents: number;
+};
+
 export type PreviewJob = {
   id: string;
   createdAt: string;
   updatedAt: string;
+  /** Deletion deadline for an unpurchased preview (24–72h). Paid jobs use deliveredAt + 30d. */
   deleteAfter: string;
   sessionId: string;
+  visitorId?: string;
   styleId: string;
   status: JobStatus;
   error?: string;
+  errorCode?: string;
   uploads: StoredFile[];
+  /** Original, unwatermarked 1K generation. Private; used by Topaz after purchase. */
+  originalPreview?: StoredFile;
+  /** Watermarked JPEG shown before payment (<= 800px). */
   preview?: StoredFile;
-  print?: StoredFile;
+  previewNum?: number;
+  previewCompletedAt?: string;
+  loadTimeMs?: number;
   provider?: "mock" | "gemini";
   model?: string;
-  checkout?: {
-    mode: "stripe" | "mock";
-    sessionId: string;
-    url: string;
-  };
+  print?: StoredFile;
+  printMeta?: PrintMeta;
+  checkout?: CheckoutRecord;
   paidAt?: string;
+  deliveredAt?: string;
   shipping?: ShippingAddress;
   fulfillmentStatus: FulfillmentStatus;
   fulfillmentError?: string;
+  giftReveal?: StoredFile;
   artelo?: ArteloOrderRecord;
+  orderTracking?: {
+    purchaseEventId?: string;
+    sentAt?: string;
+  };
 };
 
 export type PublicPreview = {
   id: string;
   createdAt: string;
-  deleteAfter: string;
+  deleteAfter: string | null;
   styleId: string;
   styleName: string;
   status: JobStatus;
   error?: string;
+  errorCode?: string;
   hasPreview: boolean;
   paid: boolean;
   fulfillmentStatus: FulfillmentStatus;
@@ -75,6 +108,12 @@ export type PublicPreview = {
   } | null;
   checkoutMode: "stripe" | "mock" | null;
   checkoutSessionId: string | null;
+  previewNum: number | null;
+  previewsLeft: number;
+  loadTimeMs: number | null;
+  giftRevealReady: boolean;
+  digitalFileReady: boolean;
+  orderSelection: OrderSelection | null;
 };
 
 export type IntegrationStatus = {

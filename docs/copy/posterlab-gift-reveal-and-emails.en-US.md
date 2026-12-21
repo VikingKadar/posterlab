@@ -1,0 +1,148 @@
+# Posterlab — Gift Reveal PDF + Email Flows
+
+US English · v2026-12-21
+Merge fields in `{{CAPS}}`. `{{FIRST_NAME|there}}` = first name, fallback "there".
+Dates and delivery windows must come from real order and fulfillment data.
+
+---
+
+## A · Printable Gift Reveal (PDF)
+
+Folded card, US Letter. Two versions: **Surprise** (no image) or **Sneak Peek** (with the approved preview).
+
+### Front
+> **Something's on its way.**
+> It's framed, it's 12 by 16 inches, and you already know the face.
+
+### Inside — left
+> *(Sneak Peek only: approved preview image, framed mockup)*
+> *(Surprise version: one small line, centered)*
+> **Hint: they're probably sitting next to you right now.**
+
+### Inside — right
+> **Happy Valentine's Day, ___________.**
+>
+> Your gift is being printed and framed right now:
+> a portrait of the one who really runs this house,
+> in **{{STYLE_NAME}}**, ready for the wall.
+>
+> **Arriving:** {{DELIVERY_WINDOW_DATES}}
+>
+> With love,
+> ___________
+
+### Back (small)
+> Posterlab · Printed & framed in the USA
+
+**Personalized version:** swap the two blank lines for `{{RECIPIENT_NAME}}` and `{{SENDER_NAME}}` if checkout collects them. Otherwise keep the lines blank — writing by hand reads warmer anyway.
+
+---
+
+## B · Abandoned Preview
+
+Send only to people who gave their email and agreed to emails before previewing.
+
+### B1 — 1 hour after preview
+
+**Subject:** Your portrait is still here
+**Preheader:** It's saved and ready to frame, for now.
+
+> Hi {{FIRST_NAME|there}},
+>
+> You made something good earlier. Your preview in **{{STYLE_NAME}}** is saved and ready to frame.
+>
+> *[Preview image]*
+>
+> **$99** · 12×16" solid wood frame · Free US shipping
+>
+> **[ Frame My Portrait ]**
+>
+> Order by {{ORDER_BY_DATE}} for Valentine's delivery.
+>
+> — Posterlab
+
+### B2 — 24 hours after preview (last email)
+
+**Subject:** We'll delete your preview soon
+**Preheader:** Privacy first. Here's your last chance to frame it.
+
+> Hi {{FIRST_NAME|there}},
+>
+> To protect your privacy, we delete photos and previews from unfinished orders. Yours will be deleted on **{{DELETE_DATE}}**.
+>
+> If it's the one, frame it now:
+>
+> **[ Frame It — $99 ]**
+>
+> Not ready for a frame? Get the high-resolution digital file for **$29** and print it your way.
+>
+> **[ Get the Digital File — $29 ]**
+>
+> Either way, thanks for trying Posterlab.
+>
+> — Posterlab
+
+---
+
+## C · Order Confirmation
+
+**Subject:** Order confirmed. It's being made.
+**Preheader:** Your Gift Reveal is ready to print tonight.
+
+> Thank you, {{FIRST_NAME}}.
+> **Your portrait is in production.**
+>
+> Order #{{ORDER_NUMBER}}
+> {{STYLE_NAME}} · 12×16" · {{FRAME_COLOR}} frame
+> {{IF_DIGITAL}} + High-Resolution Digital File
+> Total: {{TOTAL}}
+> Arriving: **{{DELIVERY_WINDOW_DATES}}** to {{SHIP_CITY}}, {{SHIP_STATE}}
+>
+> **What happens next**
+> 1. We print and frame it in the USA.
+> 2. You get a tracking link as soon as it ships.
+> 3. It arrives ready to hang.
+>
+> **Your Gift Reveal is ready**
+> Print it, fold it, put it in an envelope. It's how they find out, even before the box shows up.
+>
+> **[ Download Gift Reveal (PDF) ]**
+>
+> {{IF_DIGITAL}} **[ Download Your Digital File ]** — link works for {{LINK_DAYS}} days.
+>
+> Questions? Just reply to this email.
+>
+> — Posterlab
+
+---
+
+## D · After the cutoff: Digital Pivot
+
+Send from the day after `{{ORDER_BY_DATE}}` until Feb 14.
+
+**Subject:** Still need a Valentine's gift? You can give it tonight.
+**Preheader:** Print the reveal now. The portrait follows.
+
+> Hi {{FIRST_NAME|there}},
+>
+> The frame won't arrive by February 14. You still have two good options.
+>
+> **1 · Framed, with a reveal tonight — $99**
+> Order now and print your Gift Reveal instantly. Give it on Valentine's Day. The framed portrait arrives **{{POST_CUTOFF_DELIVERY_DATES}}**.
+>
+> **[ Order Framed + Get the Reveal ]**
+>
+> **2 · Instant digital — $29**
+> The high-resolution file, in your inbox within minutes. Print it, frame it, or make it their lock screen tonight.
+>
+> **[ Get the Digital File ]**
+>
+> — Posterlab
+
+---
+
+## Footer (every marketing email — B and D)
+
+> Posterlab · {{COMPANY_LEGAL_NAME}} · {{COMPANY_POSTAL_ADDRESS}}
+> You're getting this because you previewed a portrait at {{SITE_DOMAIN}}.
+> [Unsubscribe]

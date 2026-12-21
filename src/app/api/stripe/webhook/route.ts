@@ -16,13 +16,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Missing Stripe signature." }, { status: 400 });
   }
   const rawBody = await request.text();
-  let event;
+  let event: Stripe.Event;
   try {
     event = constructStripeEvent(rawBody, signature, secret);
   } catch {
     return NextResponse.json({ error: "Invalid Stripe signature." }, { status: 400 });
   }
-  if (event.type !== "checkout.session.completed") {
+  if (
+    event.type !== "checkout.session.completed" &&
+    event.type !== "checkout.session.async_payment_succeeded"
+  ) {
     return NextResponse.json({ received: true });
   }
   const result = await onCheckoutCompleted(event.data.object as Stripe.Checkout.Session);

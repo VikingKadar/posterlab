@@ -1,34 +1,207 @@
+import { AppError } from "@/lib/errors";
+
 /**
- * The only product Posterlab sells in this test.
- * $89 framed 12×16, US shipping included in the price (margin sheet, Artelo oak frame).
- *
- * Artelo catalog assumptions, to confirm before any live order:
- * - "inramad poster ekram" maps to IndividualArtPrint, size x12x16, frameColor NaturalOak,
- *   paperType MattePoster, includeFramingService true.
- * - frameStyle is omitted. The public place-an-order example keys the frame off frameColor.
- * - Hanging pins are off so the payload stays close to the benchmarked framed poster.
+ * Locked Posterlab product facts (AGENTS.md, 21 Dec 2026).
+ * Single product family, USD only, US shipping only.
  */
+export const FRAME_IDS = ["black", "oak"] as const;
+export type FrameId = (typeof FRAME_IDS)[number];
+
+export const PACK_IDS = ["single", "two_pack"] as const;
+export type PackId = (typeof PACK_IDS)[number];
+
+export type OrderSelection = {
+  frame: FrameId;
+  pack: PackId;
+  digitalBump: boolean;
+};
+
+export const DEFAULT_ORDER_SELECTION: OrderSelection = {
+  frame: "black",
+  pack: "single",
+  digitalBump: false,
+};
+
+export const FRAME_OPTIONS: readonly {
+  id: FrameId;
+  name: string;
+  description: string;
+  arteloFrameColor: "BlackOak" | "NaturalOak";
+}[] = [
+  {
+    id: "black",
+    name: "Black",
+    description: "Sharp and gallery-clean.",
+    arteloFrameColor: "BlackOak",
+  },
+  {
+    id: "oak",
+    name: "Natural Oak",
+    description: "Light, warm wood with a Scandinavian feel.",
+    arteloFrameColor: "NaturalOak",
+  },
+];
+
 export const PRODUCT = {
-  name: "Framed 12×16 portrait",
-  sizeLabel: "12×16 in",
-  priceUsd: 89,
-  priceCents: 8900,
+  name: "Framed 12×16 Portrait",
+  sizeLabel: '12×16"',
+  sizeApi: "x12x16",
   currency: "USD" as const,
-  shippingLabel: "US shipping included",
-  frameLabel: "Oak frame, print fitted in the frame",
+  basePriceCents: 9900,
+  digitalBumpCents: 1500,
+  digitalPriceCents: 11400,
+  twoPackPriceCents: 14900,
+  /** Never shown in the main flow. Reserved for exit-intent / recovery / after 3 Feb. */
+  hiddenDigitalOnlyPriceCents: 2900,
+  freeShippingLabel: "Free US Shipping",
+  printedClaim: "Printed & framed in the USA",
+  previewsPerVisitor: 2,
+  previewMaxEdge: 800,
+  printWidth: 3675,
+  printHeight: 4875,
+  printDpi: 300,
+  maxUploadBytes: 10 * 1024 * 1024,
   artelo: {
     catalogProductId: "IndividualArtPrint" as const,
-    size: "x12x16" as const,
     orientation: "Vertical" as const,
-    frameColor: "NaturalOak" as const,
     paperType: "MattePoster" as const,
     includeFramingService: true,
     includeHangingPins: false,
     includeMats: false,
   },
+} as const;
+
+export type OrderLine = {
+  id: "framed" | "digital" | "two_pack";
+  name: string;
+  unitAmountCents: number;
+  quantity: number;
 };
 
-/** 12×16 inches at 300 dpi. 4K model output is a bit smaller and is fitted up to this. */
-export const PRINT_WIDTH = 3600;
-export const PRINT_HEIGHT = 4800;
-export const PREVIEW_MAX_EDGE = 1000;
+export type OrderQuote = {
+  selection: OrderSelection;
+  amountCents: number;
+  valueDollars: number;
+  currency: "USD";
+  frameCount: number;
+  arteloUnitPriceDollars: number;
+  lines: OrderLine[];
+  itemNames: string[];
+  itemCount: number;
+};
+
+export function getFrame(id: FrameId) {
+  const frame = FRAME_OPTIONS.find((item) => item.id === id);
+  if (!frame) throw new AppError("Choose Black or Natural Oak.", 400);
+  return frame;
+}
+
+/** Validate an order selection from an API request or Stripe metadata. */
+export function parseOrderSelection(input: unknown): OrderSelection {
+  const record = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+  const rawFrame = record.frame;
+  const rawPack = record.pack;
+  const rawDigital = record.digitalBump ?? record.digital_bump;
+
+  const frame = rawFrame === undefined || rawFrame === "" ? "black" : rawFrame;
+  if (frame !== "black" && frame !== "oak") {
+    throw new AppError("Choose Black or Natural Oak.", 400);
+  }
+
+  const pack = rawPack === undefined || rawPack === "" ? "single" : rawPack;
+  if (pack !== "single" && pack !== "two_pack") {
+    throw new AppError("Choose a single portrait or the 2-pack.", 400);
+  }
+
+  let digitalBump = false;
+  if (typeof rawDigital === "boolean") digitalBump = rawDigital;
+  else if (rawDigital === "true" || rawDigital === "1") digitalBump = true;
+  else if (rawDigital === "false" || rawDigital === "0" || rawDigital === undefined || rawDigital === "") {
+    digitalBump = false;
+  } else {
+    throw new AppError("The digital file option must be true or false.", 400);
+  }
+
+  if (pack === "two_pack" && digitalBump) {
+    throw new AppError("The 2-pack and the single digital-file bump cannot be combined.", 400);
+  }
+
+  return { frame, pack, digitalBump };
+}
+
+export function serializeSelection(selection: OrderSelection) {
+  return {
+    frame: selection.frame,
+    pack: selection.pack,
+    digital_bump: selection.digitalBump,
+    digitalBump: selection.digitalBump,
+  };
+}
+
+export function selectionEquals(a: OrderSelection, b: OrderSelection): boolean {
+  return a.frame === b.frame && a.pack === b.pack && a.digitalBump === b.digitalBump;
+}
+
+/**
+ * Server-side source of truth for $99 / $114 / $149.
+ * The digital file ($15) and the 2-pack ($149) are mutually exclusive offers.
+ */
+export function quoteOrder(input: OrderSelection, styleName?: string): OrderQuote {
+  const selection = parseOrderSelection(input);
+  const styleSuffix = styleName ? ` — ${styleName}` : "";
+
+  if (selection.pack === "two_pack") {
+    const lines: OrderLine[] = [
+      {
+        id: "two_pack",
+        name: `2-Pack · Two 12×16" Framed Portraits${styleSuffix}`,
+        unitAmountCents: PRODUCT.twoPackPriceCents,
+        quantity: 1,
+      },
+    ];
+    return {
+      selection,
+      amountCents: PRODUCT.twoPackPriceCents,
+      valueDollars: PRODUCT.twoPackPriceCents / 100,
+      currency: "USD",
+      frameCount: 2,
+      arteloUnitPriceDollars: PRODUCT.twoPackPriceCents / 100 / 2,
+      lines,
+      itemNames: lines.map((line) => line.name),
+      itemCount: 2,
+    };
+  }
+
+  const lines: OrderLine[] = [
+    {
+      id: "framed",
+      name: `12×16" Framed Portrait${styleSuffix}`,
+      unitAmountCents: PRODUCT.basePriceCents,
+      quantity: 1,
+    },
+  ];
+  if (selection.digitalBump) {
+    lines.push({
+      id: "digital",
+      name: "High-Resolution Digital File",
+      unitAmountCents: PRODUCT.digitalBumpCents,
+      quantity: 1,
+    });
+  }
+  const amountCents = selection.digitalBump ? PRODUCT.digitalPriceCents : PRODUCT.basePriceCents;
+  return {
+    selection,
+    amountCents,
+    valueDollars: amountCents / 100,
+    currency: "USD",
+    frameCount: 1,
+    arteloUnitPriceDollars: PRODUCT.basePriceCents / 100,
+    lines,
+    itemNames: lines.map((line) => line.name),
+    itemCount: 1,
+  };
+}
+
+export function formatUsd(cents: number): string {
+  return `$${(cents / 100).toFixed(cents % 100 === 0 ? 0 : 2)}`;
+}
