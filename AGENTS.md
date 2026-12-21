@@ -1,93 +1,62 @@
-# Posterlab — AGENTS.md
+# Posterlab — AGENTS.md (v2.3 Council-Locked)
 
 Single source of truth for all coding agents working on `VikingKadar/posterlab`.
-Shared cross-AI memory lives in **Hindsight (bank `viking`)**; repo rules and skills live here and in `.agents/skills/`.
+Shared cross-AI memory lives in **Hindsight (bank `viking`)**; repo rules and modular skills live here and in `.agents/skills/`.
 
-## v2.2 Pre-Build Locks (P0/P1/P2) — låsta 21 dec 2026
+> **STOP & READ FIRST:** Before touching code, read `docs/DEEPSEEK-START-HERE.md` and the relevant `.agents/skills/*/SKILL.md` files. Do **NOT** merge PR #3 or enable live Stripe until all P0 checks in `docs/v23/2-BLUEPRINT.md` pass.
 
-Dessa krav går före allt annat i detta dokument vid konflikt.
+## v2.3 Multi-AI Council Locks (22 Dec 2026 — Supersedes All Earlier Versions)
 
-1. **P0 Server-side attribuering:** Spara first-touch + last-touch (`fbclid`, `_fbc`, `_fbp`, `gclid`, alla `utm_*`) server-side, kopplat till `preview_id` och `order_id` — inte bara `sessionStorage`. `event_id` ska vara deterministiskt (t.ex. härlett från Stripe `checkout.session.id` + eventnamn) så samma värde återanvänds vid webhook-retries. 100 % registrerade betalningar ≠ 100 % korrekt attribuering.
-2. **P0 Återställning i `/create`:** Varje session får ett unikt `preview_id` med säker (signerad, ej gissningsbar) återställnings-URL. Båda genererade previews, vald ram och paket sparas och återställs efter omladdning, tappad Instagram-webbläsare och avbruten Stripe Checkout (inom 24–72h lagringsfönstret). Misslyckade AI-genereringar drar ALDRIG av från kvoten på 2 previews.
-3. **P0 Uppdelade preview-event:** `preview_requested` (generering startad), `preview_generated` (server-side, bild klar), `preview_viewed` (klient, faktiskt renderad för kunden) och `preview_failed` (timeout/fel). `landing_view` skickas en gång per relevant session; upprepningsbara event som `variant_changed` skickas vid varje ändring.
-4. **P1 Tvåpack MVP:** Samma motiv, samma ram, samma US-adress = **$149** (**$164** med `+$15` digital fil). Flerdjurs-/flerramskonfigurator skjuts till Fas 2.
-5. **P2 SEO-hygien:** Uttrycklig `noindex` på `/create` (även utan query-parametrar). De 5 SEO-landningssidorna (`/styles/*`, `/custom-dog-portrait`, `/custom-cat-portrait`) får unika hund- resp. kattfotoguider, stilspecifika FAQ:er och internlänkning mellan djurslag och stilar. Inget antagande om omedelbar indexering eller $0 CPA.
+1. **Print Master & Bleed (Verified against Artelo Open API schema):**
+   - Exact print file: **`3675 × 4875 px @ 300 DPI`** (`12.25" × 16.25"`, `-37.5 px` bleed). Never send `3600 × 4800`.
+   - Topaz async upscale (`Upscale High Fidelity V3`, `crop_to_fill=true`). Persist `topazProcessId` before polling.
+2. **FTC Paper & Frame Locks (Zero `"archival"` in Customer Copy):**
+   - Artelo `MattePoster` (195 gsm) is explicitly **`Archival: No`**. The word `"archival"` is **BANNED** from all customer-facing copy (`content/`, `docs/copy/`, `templates/`, UI, emails, ads). Use `"matte gallery paper"` or `"195 gsm matte poster paper"`.
+   - Never write `"no glare, no shine"` (Artelo standard frames have acrylic). Use `"wood frame"` / `"oak frame"` unless Artelo confirms solid wood in writing.
+3. **Gemini Preview Lock (2K + Privacy):**
+   - Model `gemini-nano-banana-3`, `aspect_ratio: "3:4"`, **`image_size: "2K"`** (`1752×2336`, `$0.0504`, ~2.1× upscale), `store: false` on every call (paid tier).
+   - Atomic Redis Lua quota (`2/session`, `10/IP/day`, `$25/day` micro-USD cap) with mandatory `refundPreview()` rollback on generation failure.
+   - Strip all EXIF/GPS on upload via `sharp` (`.autoOrient()`, NO `.withMetadata()`). Delete raw upload immediately after processing.
+4. **Payments, Queues & Private Storage (P0 Bug Fixes):**
+   - Run `assertLiveReady(process.env)` — never allow mock fallbacks when `STRIPE_SECRET_KEY` starts with `sk_live_`.
+   - Persist **every** paid Stripe session (including stale browser tabs), expire old open sessions on change, and enqueue durable QStash fulfillment even on duplicate webhook deliveries.
+   - Zero local `.data/` storage in production — use private Cloudflare R2 / Vercel Blob with >=7-day signed print URLs for Artelo.
+5. **Hybrid Meta CAPI + PostHog Privacy:**
+   - Fire Meta `Purchase` via **Hybrid** (Server CAPI immediately on Stripe payment, completely decoupled from Topaz/Artelo + Browser Pixel with identical `event_id = "purchase_" + checkoutSessionId`).
+   - Track delivery/retry status separately per platform. Capture customer `fbp`, `fbc` (`fb.1.<ms>.<fbclid>`), IP, and UA at checkout (never Stripe's webhook IP).
+   - Mask every customer image in PostHog Replay (`ph-no-capture` + `blockSelector`).
+6. **Locked Policies & Disclosure:**
+   - **Open AI disclosure** directly under the CTA button: **YES**.
+   - **Manual likeness review in MVP:** **NO** (solve via 150-image quality test + Zoom/Original toggle).
+   - **Unpurchased preview deletion:** **72 hours** hard access cutoff + physical purge.
+   - **Cancellation hold:** **1 hour** before physical Artelo submission.
+   - **Lost package replacement:** after **5 business days** without tracking movement.
+   - **Digital file refund:** **7-day** refund if unopened/undownloaded.
+7. **Budget & Jan 22 Decision Gate (Locked v2.3):**
+   - Total risk cap: **50,000 kr** (including **20,000 kr** liquidity buffer).
+   - Ad spend cap: **23,000 kr** until the first Stripe USD payout lands. Week 1 test budget: **8,000 kr** (1 campaign, 1 ad set, 5 distinct creative concepts).
+   - **Jan 22 hard gate:** `0–9` purchases = **STOP**; `10–24` = **HOLD & OPTIMIZE**; `25+` = **SCALE** (only after Stripe payout lands).
+8. **Locked Design System (v2.3):**
+   - Colors: `#FAF9F6` (paper), `#1C1C1C` (ink & CTA), `#6B2D38` (burgundy accent — never a button).
+   - Fonts: `Newsreader` + `Instrument Sans` via `next/font/google`.
+   - Pricing: `$99` / `$114` / `$149` (framed as *"The second is $50"*, never *"$50 off"*) / `$164`. Gift Reveal PDF included in flow + email (no extra checkout screen).
 
-### Verifieringsflaggor från Claude (öppna före launch)
-- GDPR gäller svenskt AB även för US-kunder — `privacy.md` är GDPR-först; juristgranskning krävs före launch (även `terms.md`).
-- "Never used for AI training" kräver betald Google Gemini API-nivå (raden visas bara om det stämmer).
-- Tryckfilsupplösning 12×16": `3600×4800 px` vs `3675×4875 px` (1/8" utfall) — fastställs mot Artelos krav vid provtrycksbeställning.
-- MVP: 1 husdjur per porträtt — bekräftas.
-- 3 policydefaults bekräftas: avbeställningsfönster, ersättning vid försvunnet paket, ingen återbetalning på levererade digitala filer.
-- Antagna FTC-formuleringar: "archival matte paper" (inte "museum-grade") och "oil-painting style" (inte "oil painting").
-
-## Locked Business & Product Facts (Dec 21, 2026)
-- **Entity & Market:** Swedish AB selling **100% to USA** in Phase 1 (UK paused due to UK VAT from £0).
-- **Valentine's 2027 Timeline:** Soft ad launch ~Jan 15, hard review Jan 22, cautious physical cutoff Jan 28–29 (strict ~Feb 2–3), digital/gift-reveal sales continue through Feb 14.
-- **Tech Stack:** Next.js (Vercel) + Stripe Checkout connected to a **USD account** (avoids 2% SEK FX fee; ~3.15% + 1.80 kr US card fee).
-- **Fulfillment:** Artelo print-on-demand in USA — 12×16" framed: **$32.54 shipped**, 2-pack (same address): **$49.54 shipped**.
-- **AI Pipeline:** Nano Banana 3 (1K watermarked preview) → post-purchase Topaz Image Upscale on the **exact approved preview**. Guarded by Cloudflare Turnstile + IP/session rate limits + daily AI spend cap.
-- **Analytics:** PostHog + Meta Pixel + Meta Conversions API (CAPI) server-side with `event_id` deduplication.
-
-## Pricing, Offer & Variants
-- **$99** — 12×16" framed portrait, free US shipping.
-- **$114** — Framed + high-res digital file (**+$15** order bump).
-- **$149** — 2-pack framed (same US shipping address).
-- **$29 digital-only** — **NEVER shown upfront**. Only on exit-intent, abandoned-checkout email recovery, or after Feb 3 physical cutoff.
-- **Free Instant Gift Reveal PDF:** Generated immediately post-purchase so gift buyers have something to print/present right away.
-- **Styles (exactly 3 for Valentine's):**
-  1. *The Gallery* — classic dark oil painting
-  2. *The Scandinavian* — warm-white minimalist gallery
-  3. *The Royal* — aristocratic uniform
-  *(Save "Dad My King" for Father's Day, June 2027.)*
-- **Frames (2):** Black (default) and Natural Oak. **Single size:** 12×16".
-
-## Funnel & Non-Negotiable Rules
-- **No account required before purchase.**
-- **Show the $99 price BEFORE photo upload** (filters non-buyers and protects AI credits).
-- **Max 2 free previews per visitor.**
-- **4-step mobile-first flow:**
-  1. Pick style (ad landing URLs pre-select style via query param).
-  2. Upload photo (visual good/bad photo guide + HEIC support).
-  3. Instant watermarked preview in live Black/Oak frame toggle.
-  4. Order bumps (+$15 digital file / 2-pack) + Stripe Express Checkout (Apple Pay, Google Pay, Link).
-- **FTC & Privacy Compliance:**
-  - **0 fake or AI-generated reviews**, **0 AI-UGC**.
-  - Never write "hand-painted by artists".
-  - Write **"Printed & framed in the USA"** (never unqualified "Made in USA").
-  - Auto-delete customer photos: **24–72h** if unpurchased, **30 days** post-delivery.
-- **Approval Gate:** Never spend money, launch ads, merge PRs, or email customers without Viking's explicit OK.
-
-## 8 Canonical Tracking Events
-1. `landing_view` → Meta `PageView` (+ store `utm_*` & `fbclid` in `sessionStorage`)
-2. `style_selected` → Meta `ViewContent`
-3. `photo_upload_started`
-4. `photo_uploaded`
-5. `preview_generated` → Meta custom `PreviewGenerated` (+ `load_time_ms`)
-6. `variant_changed`
-7. `checkout_started` → Meta `InitiateCheckout`
-8. `order_completed` → Meta `Purchase` (server-side via Stripe webhook only)
-
-## 4-AI Operating Model
-- **Grok Bot (`@Karl`, `@Posterlab`, `@Annonser & Kreativt`, `@Artphoto`):** 24/7 project lead, research, Higgsfield/Canva ads, Gmail/Calendar, Stripe/Artelo/PostHog monitoring, keeps Hindsight updated.
-- **DeepSeek Harness (`dsh` on Windows PC, `deepseek-flash` default w/ vision + `deepseek-v4-pro` for hard backend):** Primary coder in this repo — funnel, Stripe, tracking, UI screenshot fixes, tests.
-- **ChatGPT (Astra 6.3):** Strategist & devil's advocate — margin/pricing stress-tests, conversion analysis, new product angles (e.g., B2B realtor house portraits post-Valentine's).
-- **Claude:** US English copywriter (site copy, ad hooks, emails, gift-reveal PDF) & second-opinion code/architecture reviewer.
-
-## Repo Skills (`.agents/skills/`)
-Read the relevant skill before working in its domain:
-- `posterlab-rules` — locked product, pricing, funnel, FTC, and privacy rules
+## Modular Repo Skills (`.agents/skills/`)
+Always load the relevant skill before working in its domain:
+- `stripe-webhooks-idempotency` — Stripe Checkout, raw-body webhook verify, stale-tab safety, `assertLiveReady`, 1h hold
+- `r2-storage-qstash-queues` — Private R2/Blob, QStash `Receiver.verify`, resumable steps, atomic Redis Lua quota, 72h purge
+- `meta-capi-posthog-tracking` — Hybrid Meta CAPI + Pixel dedup, SHA-256 user_data, separate retries, `ph-no-capture` masking
+- `image-pipeline-artelo-3675` — `sharp` EXIF strip, Gemini 2K `store:false`, Topaz `3675×4875`, Artelo schema & `holidayFees`
+- `editorial-design-system-v23` — `#FAF9F6`/`#1C1C1C`/`#6B2D38`, Newsreader/Instrument Sans, 390×844 mobile UX, open AI disclosure
+- `posterlab-rules` — core product, funnel, and privacy rules
 - `cro-checklist` — Berghs mobile-first CRO checklist & funnel diagnostics
-- `tracking-events` — 8 events, PostHog + Meta Pixel/CAPI dedup, Berghs UTM rules
-- `margin-calc` — Artelo + Swedish Stripe USD margin model & Meta CPA stop rules
-- `seo-geo` — Berghs GEO (40–60 word citable answers) & E-E-A-T standards
+- `tracking-events` — funnel events & UTM rules
+- `margin-calc` — Artelo + Swedish Stripe USD margin model & CPA rules
+- `seo-geo` — GEO (40–60 word citable answers) & E-E-A-T standards
 
-## v2.1 Locked Updates (Dec 21, 2026 — Claude + ChatGPT Astra 6.3 sync)
-- **Ready US English copy:** Use `content/site-copy.json` (all site copy) and `content/faq-schema.json` (8 GEO FAQs, FAQPage JSON-LD) as the source of truth for UI text. Ad hooks: `docs/copy/meta-ads.md`. Gift Reveal PDF + emails: `docs/copy/gift-reveal-and-emails.md`.
-- **FTC check before shipping:** Verify Artelo's 12×16" Black / Natural Oak frame material. Only keep "solid wood frame" if Artelo confirms solid wood; otherwise write "wood frame".
-- **2-pack savings = $49** ($99×2 = $198 vs $149; the second frame costs +$50). Never write "$50 off".
-- **Internal CVR target: 4% visit→purchase** at $1.20 CPC (~90% click-to-visit → ~$1.33 per visit). **Contribution per Click** is a primary KPI.
-- **Week-1 cashflow check:** 25–40 orders = ~8,560–13,696 kr Artelo spend. Verify the Stripe USD payout cycle before scaling past the 10,000 kr buffer.
-- **Post-cutoff test (Feb 4–14):** Digital-to-Physical Upgrade ($29 + $85 = $114, ~$66.67 combined contribution). $29 digital-only stays strictly out of the main pre-cutoff flow.
-- **Optimization priority #1:** Ad creative & CPA ($1 lower CPA ≈ 1,000 kr per 100 orders), then preview→purchase, then 2-pack, then digital bump.
-- Strategy tools: `docs/strategy/posterlab-calculator.html` (interactive margin/AI-cost/decision calculator).
+## Reference Implementation & Copy Sources
+- **Tested v2.3 reference modules (67/67 passing tests):** `reference/v23/src/` and `reference/v23/tests/v23/`
+- **Technical audit & blueprint:** `docs/v23/1-REVISION.md`, `docs/v23/2-BLUEPRINT.md`, `docs/v23/3-PROMPTER-OCH-TEST.md`
+- **Verified GitHub research repos:** `docs/AI-RESEARCH-REPOS.md`
+- **Locked US English copy (0 `archival` hits):** `content/site-copy.json`, `content/faq-schema.json`, `content/pages/*.md`, `docs/copy/*.md`, `templates/gift-reveal.html`
+- **Interactive calculator & legal:** `docs/strategy/posterlab-calculator.html`, `docs/legal/ftc-claims-audit.md`, `docs/legal/jurist-fragor.md`
