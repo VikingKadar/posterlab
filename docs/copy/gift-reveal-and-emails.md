@@ -8,33 +8,30 @@ Dates and delivery windows must come from real order and fulfillment data.
 
 ## A · Printable Gift Reveal (PDF)
 
-Folded card, US Letter. Two versions: **Surprise** (no image) or **Sneak Peek** (with the approved preview).
+Template: `templates/gift-reveal.html` (replace `{{PORTRAIT_URL}}`, render with Playwright). One US Letter sheet, printed on one side, folded twice to 4.25×5.5". Fits a standard A2 envelope.
 
-### Front
-> **Something's on its way.**
-> It's framed, it's 12 by 16 inches, and you already know the face.
+**Front:** You're my favorite. / *But we both know who's yours.*
 
-### Inside — left
-> *(Sneak Peek only: approved preview image, framed mockup)*
-> *(Surprise version: one small line, centered)*
-> **Hint: they're probably sitting next to you right now.**
+**Inside left:** the approved portrait in its frame, no watermark.
 
-### Inside — right
-> **Happy Valentine's Day, ___________.**
+**Inside right:**
+> For ___________
 >
-> Your gift is being printed and framed right now:
-> a portrait of the one who really runs this house,
-> in **{{STYLE_NAME}}**, ready for the wall.
+> I know who really has your heart in this house.
 >
-> **Arriving:** {{DELIVERY_WINDOW_DATES}}
+> So I had them framed. A real portrait, 12 by 16 inches, on its way to our wall.
 >
-> With love,
-> ___________
+> You pick the spot. I'll find the hammer.
+>
+> *Happy Valentine's Day.*
+>
+> Love, ___________
 
-### Back (small)
-> Posterlab · Printed & framed in the USA
+**Back:** POSTERLAB / Printed & framed in the USA
 
-**Personalized version:** swap the two blank lines for `{{RECIPIENT_NAME}}` and `{{SENDER_NAME}}` if checkout collects them. Otherwise keep the lines blank — writing by hand reads warmer anyway.
+**Instruction on the download page, never on the card:** Print at 100% on one side. Fold top to bottom with the print facing out, then fold left to right so "You're my favorite" is on the front.
+
+**$29 digital-only orders** need another second paragraph, because no frame is on its way: "So I had their portrait made. This one's yours to keep."
 
 ---
 

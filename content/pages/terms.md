@@ -6,7 +6,8 @@ review_notes:
   - "Governing law and disputes: a Swedish AB selling to US consumers. The lawyer decides {{GOVERNING_LAW_SECTION}}."
   - "Sales tax line depends on the accountant's answer on US sales tax and digital files."
   - "Usage rights for the portrait and digital file are written as a personal-use license and leave ownership aside on purpose. The lawyer should confirm."
-  - "Sections marked PROPOSAL in shipping-returns.md must match these terms."
+  - "Policy choices in shipping-returns.md (cancellation window, lost packages, digital files) must match these terms."
+  - "The delay-notice line in section 6 reflects the FTC Mail, Internet, or Telephone Order Merchandise Rule; support must follow it (see docs/support/macros.md)."
 ---
 
 # Terms of Service
@@ -48,12 +49,13 @@ You may use your portrait and any digital file you buy for personal, non-commerc
 
 - Every portrait is made to order after you pay. Printing and framing takes 2–3 business days in the USA.
 - Delivery times are estimates from our production partner and carriers. We'll do everything we can to meet them, but we can't control carrier delays.
+- If we can't ship your order within the time we stated, we'll email you before that time passes with a new shipping date and the option to cancel for a full, prompt refund.
 - Our Valentine's order-by date is based on those estimates. {{LATE_DELIVERY_SENTENCE}}
 - Ownership of the physical portrait and the risk of loss pass to you when it's delivered.
 
 ## 7. Cancellations
 
-You can cancel for a full refund within **{{CANCEL_WINDOW}}** of placing your order. After that, production has started and the order can't be cancelled.
+You can cancel for a full refund within **1 hour** of placing your order. After that, production has started and the order can't be cancelled.
 
 ## 8. Damage, defects and returns
 

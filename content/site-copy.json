@@ -2,13 +2,13 @@
   "_meta": {
     "brand": "Posterlab",
     "locale": "en-US",
-    "version": "2.0 · 2026-12-21",
+    "version": "2.3 · 2026-12-21",
     "source_of_truth": "docs/MASTERPLAN.md v2.1",
     "notes": "Paste-ready strings for the Next.js site. Keys are stable; values are final copy. {{PLACEHOLDERS}} must be filled from real data. Never ship a placeholder as live text. Conditional strings are marked with a _condition key: ship them only when the condition is true.",
     "global_claim_checks": {
       "solid_wood": "Every 'solid wood' string depends on Artelo confirming the 12×16\" Black and Natural Oak frames are solid wood. If veneer/MDF/composite: replace 'Solid Wood Frame' with 'Wood Frame' everywhere.",
-      "archival_paper": "Use 'archival matte paper' only if Artelo's spec says archival. Never write 'museum-grade' unless Artelo states it.",
-      "oil_painting": "Never call the product an 'oil painting'. Always 'oil-painting style' or 'oil-painting look'.",
+      "paper_claim": "LOCKED v2.3 FTC RULE: Artelo MattePoster (195 gsm) is non-archive-rated. Always write matte gallery paper or 195 gsm matte poster paper. Never write museum-grade.",
+      "oil_painting": "Never call the product an 'oil painting'. Always 'oil-painting style'.",
       "twenty_seconds": "'About 20 seconds' only if p90 generation_ms + upload stays under ~20s. Otherwise use 'in seconds' or the real number."
     },
     "placeholders": {
@@ -24,19 +24,21 @@
       "{{SUPPORT_EMAIL}}": "Public support address on posterlab.ai",
       "{{COMPANY_LEGAL_NAME}}": "Registered AB name",
       "{{COMPANY_CITY}}": "City of the AB's registered address"
-    }
+    },
+    "seo_plan": "docs/seo/keyword-map-and-internal-links.md"
   },
-
   "announcement_bar": {
     "_condition": "Show only with a verified, real order-by date.",
     "text": "Valentine's delivery: order by {{ORDER_BY_DATE}} · Free US shipping · Framed 12×16\" for $99"
   },
-
   "nav": {
-    "links": ["Styles", "How It Works", "FAQ"],
+    "links": [
+      "Styles",
+      "How It Works",
+      "FAQ"
+    ],
     "cta": "Preview Free"
   },
-
   "hero": {
     "eyebrow": "Valentine's Day Gift · Printed & Framed in the USA",
     "h1": "Their favorite face, framed for Valentine's.",
@@ -44,28 +46,33 @@
       "For you two. And the one between you.",
       "The Valentine's gift that stays on the wall."
     ],
-    "subhead": "Upload one photo of their dog or cat. See it framed in about 20 seconds, free before you pay.",
-    "price_anchor": "Framed 12×16\" · $99 · Free US shipping",
-    "cta_primary": "Preview Your Pet Free",
+    "subhead": "Upload a photo of their dog or cat. See the finished portrait in its frame before you pay a cent.",
+    "price_anchor": "$99 framed, 12×16\", free US shipping",
+    "cta_primary": "See their portrait free",
     "trust_row": [
       "Free instant preview",
       "Printed & framed in the USA",
       "Includes a Gift Reveal PDF"
     ],
-    "image_inset_label": "Original photo",
-    "deadline_note": "Order by {{ORDER_BY_DATE}} for Valentine's delivery."
+    "image_inset_label": "The original",
+    "deadline_note": "Order by {{ORDER_BY_DATE}} for Valentine's delivery.",
+    "cta_microcopy": "No account, no card. Made with AI from your photo, then printed and framed in the USA."
   },
-
   "examples": {
     "title": "From phone snapshot to gallery wall.",
     "label_before": "Original photo",
     "items": [
-      { "caption": "Golden retriever · The Gallery · Black frame" },
-      { "caption": "Cat · The Scandinavian · Natural Oak frame" },
-      { "caption": "Dog · The Royal · Black frame" }
+      {
+        "caption": "Golden retriever · The Gallery · Black frame"
+      },
+      {
+        "caption": "Cat · The Scandinavian · Natural Oak frame"
+      },
+      {
+        "caption": "Dog · The Royal · Black frame"
+      }
     ]
   },
-
   "how_it_works": {
     "title": "Three steps. About twenty seconds to a preview.",
     "steps": [
@@ -86,7 +93,6 @@
       }
     ]
   },
-
   "styles": {
     "section_title": "Three gallery-grade styles. One unmistakable face.",
     "section_subtitle": "Pick the one that fits their pet and their home.",
@@ -96,7 +102,7 @@
         "id": "gallery",
         "name": "The Gallery",
         "tagline": "Old-master light, warm and deep.",
-        "description": "A classic oil-painting look with soft shadows and museum warmth.",
+        "description": "A classic oil-painting style with soft shadows and museum warmth.",
         "best_for": "Homes with wood, leather and lamplight. Pets with a serious face."
       },
       {
@@ -115,11 +121,10 @@
       }
     ]
   },
-
   "quality": {
     "title": "Made to look like art, not a novelty print.",
     "facts": [
-      "12×16\" archival matte paper",
+      "12×16\" matte gallery paper",
       "Solid wood frame in Black or Natural Oak",
       "Printed & framed in the USA",
       "Arrives ready to hang"
@@ -130,7 +135,6 @@
       "unboxing": "Framed portrait in protective packaging, hanger on the back"
     }
   },
-
   "gifting": {
     "title": "Gifting, minus the stress.",
     "blocks": [
@@ -147,7 +151,7 @@
       {
         "id": "privacy",
         "title": "Your Photo Stays Private",
-        "body": "Your photo is used only to make your portrait, and it's deleted automatically within 24–72 hours if you don't order.",
+        "body": "Your photo is used only to make your portrait, and it's deleted automatically within 72 hours if you don't order.",
         "body_addon": {
           "_condition": "Only if the image-generation API tier you use contractually does not train on inputs (check Google's terms for the paid tier).",
           "text": " It's never used to train AI models."
@@ -155,18 +159,15 @@
       }
     ]
   },
-
   "faq_section": {
     "title": "Questions, answered.",
     "source": "content/faq-schema.json"
   },
-
   "bottom_cta": {
     "title": "See them framed in about 20 seconds.",
     "button": "Preview Your Pet Free",
     "note": "$99 framed · Free US shipping · Free preview"
   },
-
   "footer": {
     "tagline": "Designed in Sweden · Printed & Framed in the USA.",
     "company_line": "{{COMPANY_LEGAL_NAME}} · {{COMPANY_CITY}}, Sweden",
@@ -174,17 +175,34 @@
     "columns": {
       "styles": {
         "title": "Styles",
-        "links": ["The Gallery", "The Scandinavian", "The Royal", "Dog Portraits", "Cat Portraits"]
+        "links": [
+          "The Gallery",
+          "The Scandinavian",
+          "The Royal",
+          "Dog Portraits",
+          "Cat Portraits"
+        ]
       },
       "help": {
         "title": "Help & Legal",
-        "links": ["Track Order", "About Us", "Shipping & Returns", "Privacy Policy", "Terms of Service", "Your Privacy Choices"]
+        "links": [
+          "Track Order",
+          "About Us",
+          "Shipping & Returns",
+          "Privacy Policy",
+          "Terms of Service",
+          "Your Privacy Choices"
+        ]
       }
     }
   },
-
   "create": {
-    "step_labels": ["Style", "Photo", "Preview", "Checkout"],
+    "step_labels": [
+      "Style",
+      "Photo",
+      "Preview",
+      "Checkout"
+    ],
     "change_style": "Change style",
     "style_step_title": "Choose a style",
     "upload": {
@@ -204,7 +222,7 @@
         "Dark, blurry or heavily filtered photos",
         "Faces cut off or hidden"
       ],
-      "privacy_promise": "Auto-deleted in 24–72 hours if you don't order.",
+      "privacy_promise": "Auto-deleted in 72 hours if you don't order.",
       "previews_left": "{{PREVIEWS_LEFT}} of 2 free previews left",
       "errors": {
         "too_dark": {
@@ -227,52 +245,81 @@
       }
     },
     "loading": {
-      "status_lines": [
-        "Finding their best side…",
-        "Setting the light for {{STYLE_NAME}}…",
-        "Hanging it on the wall…"
+      "_behavior": "Show the customer's own uploaded photo inside the frame at once. The bar eases toward 90% over 20s and only completes when the image arrives. Swap text at the listed second; never claim a processing step.",
+      "timeline": [
+        {
+          "at_s": 0,
+          "title": "Good photo. Give us about 20 seconds.",
+          "body": "You won't be asked to pay to see it."
+        },
+        {
+          "at_s": 6,
+          "title": "When it appears, look at the eyes first.",
+          "body": "That's where you'll know if it's really them."
+        },
+        {
+          "at_s": 13,
+          "title": "Start thinking about the wall.",
+          "body": "It's 12×16 inches. You can switch between Black and Natural Oak in a second."
+        },
+        {
+          "at_s": 22,
+          "title": "Taking a little longer than usual.",
+          "body": "Still working. Keep this page open."
+        },
+        {
+          "at_s": 45,
+          "title": "This one didn't come out.",
+          "body": "That's on us, and it didn't use up a free preview. Try again.",
+          "_condition": "Only if failed runs really don't count."
+        }
       ],
-      "quality_facts": [
-        "12×16 inches, sized for a real wall, not a shelf.",
-        "Archival matte paper. No glare, no shine.",
-        "Solid wood frame, ready to hang.",
-        "Printed & framed in the USA. Shipped free."
-      ]
+      "footer": "If you don't order, we delete your photo within 72 hours.",
+      "_condition_footer": "Requires the 72h deletion decision."
     },
     "preview": {
-      "title": "There they are.",
+      "title": "There's that face.",
       "subtitle": "{{STYLE_NAME}} · 12×16\" · Framed",
       "frame_label": "Frame",
       "frames": [
-        { "id": "black", "name": "Black", "default": true },
-        { "id": "natural_oak", "name": "Natural Oak", "default": false }
+        {
+          "id": "black",
+          "name": "Black",
+          "default": true
+        },
+        {
+          "id": "natural_oak",
+          "name": "Natural Oak",
+          "default": false
+        }
       ],
-      "watermark_note": "Preview is watermarked. Your print won't be.",
-      "approval_note": "We print exactly this image, without the watermark, at full print resolution.",
       "try_again": "Try another photo ({{PREVIEWS_LEFT}} free preview left)",
-      "limit_reached": "That's both free previews. Pick your favorite and make it real.",
-      "sticky_cta": "Order Framed 12×16\" — $99",
-      "sticky_cta_note": "Free US shipping"
+      "sticky_cta": "Frame it for {{TOTAL}}",
+      "sticky_cta_note": "Free US shipping. Includes a card to print and give on the day. Arrives damaged? We replace it free.",
+      "body_first": "If it's them, frame it. We print this exact portrait, without the watermark. If it isn't, try another photo. You have one free preview left.",
+      "body_second": "If it's them, frame it. We print this exact portrait, without the watermark. Not sure? Your first preview is still here too.",
+      "sticky_cta_two_pack": "Frame them both for {{TOTAL}}"
     },
     "checkout": {
       "title": "Your order",
       "options": {
         "single": {
-          "title": "Framed 12×16\"",
+          "title": "One framed portrait",
+          "body": "12×16\", ready to hang",
           "price": "$99",
           "default": true
         },
         "two_pack": {
-          "title": "2-Pack Framed 12×16\"",
-          "price": "$149",
-          "badge": "Save $49",
-          "body": "Two 12×16\" framed copies of your portrait in the same frame, shipped together to one US address — one for them and one for you."
+          "title": "Two framed portraits",
+          "body": "One to give, one to keep. The second is $50.",
+          "price": "$149"
         }
       },
       "bump_digital": {
-        "label": "Add the High-Res Digital File",
+        "label": "Keep the digital file too",
         "price": "+$15",
-        "body": "Instant download. Print extra copies, set it as your lock screen, share it with the family."
+        "body": "For your lock screen, and for Grandma.",
+        "_note": "Never pre-checked. +$15 covers both portraits in a 2-pack ($164 total)."
       },
       "summary": {
         "shipping_label": "Shipping",
@@ -295,7 +342,6 @@
       "cta_dismiss": "No thanks, keep looking"
     }
   },
-
   "post_cutoff_mode": {
     "_condition": "From the day after {{ORDER_BY_DATE}} through Feb 14. Swap these strings in; the framed $99 option stays available.",
     "announcement_bar": "Too late for delivery by Feb 14? Give it tonight: digital portrait + printable Gift Reveal, $29.",
@@ -311,7 +357,6 @@
       "body": "The real thing for the wall, arriving {{POST_CUTOFF_DELIVERY_DATES}}. $114 total."
     }
   },
-
   "success": {
     "title": "It's happening.",
     "subtitle": "Order #{{ORDER_NUMBER}} is confirmed. A copy is on its way to {{EMAIL}}.",
@@ -327,7 +372,6 @@
       "Arrives {{DELIVERY_WINDOW_DATES}}"
     ]
   },
-
   "track": {
     "title": "Track your order",
     "order_field": "Order number",
@@ -342,21 +386,74 @@
     ],
     "not_found": "We couldn't find that order. Check the number in your confirmation email, or write to {{SUPPORT_EMAIL}}."
   },
-
   "pages": {
     "home": {
       "path": "/",
       "meta_title": "Custom Framed Pet Portrait | Posterlab",
-      "meta_description": "Turn a photo of your dog or cat into a framed 12×16\" gallery portrait. $99, printed & framed in the USA, free shipping. Preview free."
+      "meta_description": "Turn a photo of your dog or cat into a framed 12×16\" gallery portrait. $99, printed & framed in the USA, free shipping. Preview free.",
+      "internal_links": [
+        {
+          "anchor": "oil-painting style pet portraits",
+          "href": "/styles/the-gallery"
+        },
+        {
+          "anchor": "modern minimalist pet portraits",
+          "href": "/styles/the-scandinavian"
+        },
+        {
+          "anchor": "royal pet portraits",
+          "href": "/styles/the-royal"
+        },
+        {
+          "anchor": "custom dog portraits",
+          "href": "/custom-dog-portrait"
+        },
+        {
+          "anchor": "custom cat portraits",
+          "href": "/custom-cat-portrait"
+        }
+      ]
     },
-
     "style_gallery": {
       "path": "/styles/the-gallery",
       "meta_title": "Oil-Painting Style Pet Portrait, Framed | Posterlab",
-      "meta_description": "The Gallery: a classic oil-painting look for your dog or cat, framed 12×16\". $99, printed & framed in the USA, free shipping. Preview free.",
-      "h1": "The Gallery: a classic oil-painting look for your pet.",
+      "meta_description": "The Gallery: a classic oil-painting style for your dog or cat, framed 12×16\". $99, printed & framed in the USA, free shipping. Preview free.",
+      "h1": "The Gallery: a classic oil-painting style for your pet.",
       "subhead": "Deep shadows, warm light, a face that looks like it's hung in a museum for a century. Framed 12×16\", $99.",
-      "cta": "Preview in The Gallery →"
+      "cta": "Preview in The Gallery →",
+      "faq": [
+        {
+          "q": "What does The Gallery style look like?",
+          "a": "The Gallery is Posterlab's classic oil-painting style: warm side light, a soft dark background and rich, natural fur colors, in the spirit of old-master portraits. It's printed on matte gallery paper. It suits dogs and cats with a calm or serious expression best."
+        },
+        {
+          "q": "Which frame suits The Gallery best?",
+          "a": "Black gives The Gallery's dark background a clean edge and makes it feel like a museum piece. Natural Oak warms it up and fits homes with wood floors and furniture. Both frames hold the same 12×16 inch portrait, and you can switch between them in your free preview before deciding."
+        }
+      ],
+      "internal_links": [
+        {
+          "anchor": "custom dog portrait",
+          "href": "/custom-dog-portrait"
+        },
+        {
+          "anchor": "custom cat portrait",
+          "href": "/custom-cat-portrait"
+        },
+        {
+          "anchor": "The Scandinavian, our modern minimalist style",
+          "href": "/styles/the-scandinavian"
+        },
+        {
+          "anchor": "The Royal, our royal pet portrait style",
+          "href": "/styles/the-royal"
+        }
+      ],
+      "breadcrumb": [
+        "Home",
+        "Styles",
+        "The Gallery"
+      ]
     },
     "style_scandinavian": {
       "path": "/styles/the-scandinavian",
@@ -364,7 +461,40 @@
       "meta_description": "The Scandinavian: a bright, minimal portrait of your dog or cat, framed 12×16\". $99, printed & framed in the USA, free shipping.",
       "h1": "The Scandinavian: a modern, minimalist pet portrait.",
       "subhead": "Warm white space and clean lines, designed in Sweden for light, modern homes. Framed 12×16\", $99.",
-      "cta": "Preview in The Scandinavian →"
+      "cta": "Preview in The Scandinavian →",
+      "faq": [
+        {
+          "q": "What makes a pet portrait Scandinavian?",
+          "a": "Light, space and restraint. The Scandinavian places your pet on a warm off-white background with soft, muted tones and plenty of air around them, the way Swedish homes treat art: fewer things, chosen with care. Posterlab designed it in Sweden for bright, modern rooms, and it pairs naturally with a Natural Oak frame."
+        },
+        {
+          "q": "Does The Scandinavian work for pets with dark fur?",
+          "a": "Yes. Dark fur stands out clearly against The Scandinavian's light background, so black and dark-brown dogs and cats read well in this style. What matters most is a photo where the eyes and fur texture are visible, so shoot in daylight and skip the flash. You can check the result in a free preview."
+        }
+      ],
+      "internal_links": [
+        {
+          "anchor": "custom dog portrait",
+          "href": "/custom-dog-portrait"
+        },
+        {
+          "anchor": "custom cat portrait",
+          "href": "/custom-cat-portrait"
+        },
+        {
+          "anchor": "The Gallery, our oil-painting style",
+          "href": "/styles/the-gallery"
+        },
+        {
+          "anchor": "The Royal, our royal pet portrait style",
+          "href": "/styles/the-royal"
+        }
+      ],
+      "breadcrumb": [
+        "Home",
+        "Styles",
+        "The Scandinavian"
+      ]
     },
     "style_royal": {
       "path": "/styles/the-royal",
@@ -372,9 +502,41 @@
       "meta_description": "The Royal: your dog or cat in full aristocratic uniform, framed 12×16\". $99, printed & framed in the USA, free shipping. Preview free.",
       "h1": "The Royal: your pet, finally given their title.",
       "subhead": "Medals, collar, dignity intact. Funny for a second, then strangely majestic. Framed 12×16\", $99.",
-      "cta": "Preview in The Royal →"
+      "cta": "Preview in The Royal →",
+      "faq": [
+        {
+          "q": "Is The Royal funny or serious?",
+          "a": "Both. The Royal dresses your pet in an aristocratic uniform, with dramatic gallery light and deep burgundy, navy and antique-gold tones. At first glance it's a joke. On the wall, it reads as a real portrait. That mix is what makes The Royal a strong Valentine's gift for partners who love their pet a little too much."
+        },
+        {
+          "q": "Does The Royal work for cats?",
+          "a": "Yes. Cats tend to wear the uniform with exactly the dignity you'd expect. For the best result, use a photo where your cat faces the camera or sits in a three-quarter pose, so the face and chest are clear. Your two free previews let you try another photo if the first one isn't right."
+        }
+      ],
+      "internal_links": [
+        {
+          "anchor": "custom dog portrait",
+          "href": "/custom-dog-portrait"
+        },
+        {
+          "anchor": "custom cat portrait",
+          "href": "/custom-cat-portrait"
+        },
+        {
+          "anchor": "The Gallery, our oil-painting style",
+          "href": "/styles/the-gallery"
+        },
+        {
+          "anchor": "The Scandinavian, our modern minimalist style",
+          "href": "/styles/the-scandinavian"
+        }
+      ],
+      "breadcrumb": [
+        "Home",
+        "Styles",
+        "The Royal"
+      ]
     },
-
     "custom_dog_portrait": {
       "path": "/custom-dog-portrait",
       "meta_title": "Custom Dog Portrait, Framed 12×16\" | Posterlab",
@@ -384,18 +546,20 @@
       "subhead": "Upload a photo of your dog and see it as a gallery portrait in about 20 seconds. Free to preview.",
       "price_anchor": "Framed 12×16\" · $99 · Free US shipping",
       "cta": "Preview Your Dog Free",
-      "intro": "A good dog portrait starts with a photo you already love. Posterlab turns it into a framed 12×16\" portrait in one of three styles: The Gallery, a classic oil-painting look; The Scandinavian, bright and minimal; or The Royal, your dog in full aristocratic uniform. You see the finished portrait in its frame before you pay anything. If you love it, we print it on archival matte paper, set it in a Black or Natural Oak frame and ship it free anywhere in the US, ready to hang.",
+      "intro": "A good dog portrait starts with a photo you already love. Posterlab turns it into a framed 12×16\" portrait in one of three styles: The Gallery, a classic oil-painting style; The Scandinavian, bright and minimal; or The Royal, your dog in full aristocratic uniform. You see the finished portrait in its frame before you pay anything. If you love it, we print it on matte gallery paper, set it in a Black or Natural Oak frame and ship it free anywhere in the US, ready to hang.",
       "examples_title": "Three styles, one very good dog.",
       "examples": [
-        { "caption": "The Gallery · Black frame" },
-        { "caption": "The Scandinavian · Natural Oak frame" },
-        { "caption": "The Royal · Black frame" }
+        {
+          "caption": "The Gallery · Black frame"
+        },
+        {
+          "caption": "The Scandinavian · Natural Oak frame"
+        },
+        {
+          "caption": "The Royal · Black frame"
+        }
       ],
       "blocks": [
-        {
-          "title": "Every kind of dog",
-          "body": "Long ears, flat snouts, scruffy beards, one ear up. The clearer the photo, the more of your dog comes through. Daylight and a camera at eye level make the biggest difference."
-        },
         {
           "title": "For the person whose camera roll is mostly dog",
           "body": "A Valentine's gift that proves you were paying attention. Add a second portrait with the 2-Pack for $149."
@@ -419,9 +583,87 @@
           "a": "Yes. A Posterlab portrait can be a gentle way to keep a dog you've lost close by. Choose a photo that feels like them, ideally sharp and well lit, and preview it free before you order. The framed portrait is printed and framed in the USA and arrives ready to hang."
         }
       ],
-      "bottom_cta": "See your dog framed in about 20 seconds →"
+      "bottom_cta": "See your dog framed in about 20 seconds →",
+      "photo_guide": {
+        "title": "How to take a great photo of your dog",
+        "steps": [
+          {
+            "title": "Find daylight",
+            "body": "Go outside or sit near a window. Daylight shows the real color of their coat; lamps turn everything yellow."
+          },
+          {
+            "title": "Get down to their level",
+            "body": "Kneel or sit on the floor so you're looking straight at their face, not down at the top of their head."
+          },
+          {
+            "title": "Hold a treat above the lens",
+            "body": "Their eyes follow it, the ears go up and you get the look."
+          },
+          {
+            "title": "Turn off the flash",
+            "body": "Flash flattens fur and makes eyes glow."
+          },
+          {
+            "title": "Frame head and chest",
+            "body": "Keep both ears and the chin inside the shot, with a little space around them."
+          },
+          {
+            "title": "Shoot a burst",
+            "body": "Take ten, keep the sharpest. Dogs rarely hold still for one."
+          }
+        ],
+        "coat_tips_title": "Tips by coat",
+        "coat_tips": [
+          {
+            "coat": "Black or dark coats",
+            "tip": "Bright, indirect daylight keeps the fur from turning into a dark shape."
+          },
+          {
+            "coat": "White or light coats",
+            "tip": "Skip direct midday sun. Soft shade keeps the detail in the fur."
+          },
+          {
+            "coat": "Long or curly coats",
+            "tip": "A quick brush first shows off the texture."
+          }
+        ]
+      },
+      "internal_links": [
+        {
+          "anchor": "oil-painting style portrait",
+          "href": "/styles/the-gallery"
+        },
+        {
+          "anchor": "modern minimalist portrait",
+          "href": "/styles/the-scandinavian"
+        },
+        {
+          "anchor": "royal pet portrait",
+          "href": "/styles/the-royal"
+        },
+        {
+          "anchor": "custom cat portraits",
+          "href": "/custom-cat-portrait"
+        },
+        {
+          "anchor": "Valentine's delivery dates",
+          "href": "/shipping-returns"
+        },
+        {
+          "anchor": "how your portrait is made",
+          "href": "/about"
+        }
+      ],
+      "breadcrumb": [
+        "Home",
+        "Dog Portraits"
+      ],
+      "cross_link": {
+        "text": "Have a cat too? See our custom cat portraits.",
+        "anchor": "custom cat portraits",
+        "href": "/custom-cat-portrait"
+      }
     },
-
     "custom_cat_portrait": {
       "path": "/custom-cat-portrait",
       "meta_title": "Custom Cat Portrait, Framed 12×16\" | Posterlab",
@@ -431,25 +673,27 @@
       "subhead": "Upload a photo of your cat and see it as a gallery portrait in about 20 seconds. Free to preview.",
       "price_anchor": "Framed 12×16\" · $99 · Free US shipping",
       "cta": "Preview Your Cat Free",
-      "intro": "Cats rarely pose, and they don't need to. One sharp photo is enough. Posterlab turns it into a framed 12×16\" portrait in one of three styles: The Gallery, a classic oil-painting look; The Scandinavian, bright and minimal; or The Royal, your cat in the aristocratic uniform they always assumed they deserved. You see it framed before you pay. If you love it, we print it on archival matte paper, set it in a Black or Natural Oak frame and ship it free across the US, ready to hang.",
+      "intro": "Cats rarely pose, and they don't need to. One sharp photo is enough. Posterlab turns it into a framed 12×16\" portrait in one of three styles: The Gallery, a classic oil-painting style; The Scandinavian, bright and minimal; or The Royal, your cat in the aristocratic uniform they always assumed they deserved. You see it framed before you pay. If you love it, we print it on matte gallery paper, set it in a Black or Natural Oak frame and ship it free across the US, ready to hang.",
       "examples_title": "Three styles. Zero cooperation required.",
       "examples": [
-        { "caption": "The Gallery · Black frame" },
-        { "caption": "The Scandinavian · Natural Oak frame" },
-        { "caption": "The Royal · Black frame" }
+        {
+          "caption": "The Gallery · Black frame"
+        },
+        {
+          "caption": "The Scandinavian · Natural Oak frame"
+        },
+        {
+          "caption": "The Royal · Black frame"
+        }
       ],
       "blocks": [
-        {
-          "title": "Getting the photo",
-          "body": "Wait for the windowsill or the couch in daylight, get down to their level and take a few shots. Sharp eyes matter more than a perfect pose."
-        },
         {
           "title": "For the person whose camera roll is mostly cat",
           "body": "A Valentine's gift with a very familiar face. Two cats? The 2-Pack is $149 for two framed portraits."
         },
         {
           "title": "In memory",
-          "body": "If you've lost your cat, a portrait can be a quiet way to keep them in the room. Use any photo that feels like them."
+          "body": "If your cat is no longer with you, a portrait keeps their favorite spot occupied. An older photo works, as long as it's sharp."
         }
       ],
       "faq": [
@@ -458,17 +702,95 @@
           "a": "Use the sharpest photo you have where your cat's face is clearly visible, ideally taken in daylight from their eye level. A relaxed moment on the couch or windowsill works better than a posed shot. Posterlab gives you two free previews, so you can try a second photo if the first isn't right."
         },
         {
-          "q": "Can I order portraits of two cats?",
-          "a": "Yes. Each Posterlab portrait shows one pet, so for two cats choose the 2-Pack: two framed 12×16\" portraits for $149, shipped together free to one US address. That saves $49 compared with ordering them separately. You can choose a different style for each cat."
+          "q": "Will my black cat show up well in the portrait?",
+          "a": "Yes, as long as the photo has enough light to show the fur and the eyes. Black cats lose detail in dim rooms, so take the photo in daylight near a window, skip the flash and keep the background lighter than your cat. With two free previews, you can test a second photo first."
         },
         {
-          "q": "Can I make a memorial portrait of a cat who has passed?",
-          "a": "Yes. A Posterlab portrait can be a gentle way to keep a cat you've lost close by. Choose a photo that feels like them, ideally sharp and well lit, and preview it free before you order. The framed portrait is printed and framed in the USA and arrives ready to hang."
+          "q": "Can I use an older photo of my cat?",
+          "a": "Yes, if it's sharp. An older phone photo usually works when your cat's face fills a good part of the frame and the eyes are in focus. Very small or heavily compressed images, like screenshots of old social posts, carry less detail. Try it with a free preview before you order."
         }
       ],
-      "bottom_cta": "See your cat framed in about 20 seconds →"
+      "bottom_cta": "See your cat framed in about 20 seconds →",
+      "photo_guide": {
+        "title": "How to photograph a cat who won't pose",
+        "steps": [
+          {
+            "title": "Let them choose the spot",
+            "body": "Windowsills, sunny beds and the back of the couch already have the best light."
+          },
+          {
+            "title": "Get low, then wait",
+            "body": "Sit at their level for a few minutes before you start. Cats relax once you stop moving."
+          },
+          {
+            "title": "Make a small sound behind the phone",
+            "body": "A soft crinkle or click brings their eyes to the lens for a second."
+          },
+          {
+            "title": "Use burst or Live Photo",
+            "body": "Then pick the frame where both eyes are open and sharp."
+          },
+          {
+            "title": "Never use flash",
+            "body": "It startles them and makes their eyes glow."
+          },
+          {
+            "title": "Keep shooting through the yawns",
+            "body": "The calm moment right after is usually the one."
+          }
+        ],
+        "coat_tips_title": "Tips by coat",
+        "coat_tips": [
+          {
+            "coat": "Black cats",
+            "tip": "Daylight near a window, with a background lighter than your cat."
+          },
+          {
+            "coat": "White cats",
+            "tip": "Soft shade instead of direct sun, so the fur keeps its detail."
+          },
+          {
+            "coat": "Tabby, calico and tortie",
+            "tip": "Even light without hard shadows shows the pattern best."
+          }
+        ]
+      },
+      "internal_links": [
+        {
+          "anchor": "oil-painting style portrait",
+          "href": "/styles/the-gallery"
+        },
+        {
+          "anchor": "modern minimalist portrait",
+          "href": "/styles/the-scandinavian"
+        },
+        {
+          "anchor": "royal pet portrait",
+          "href": "/styles/the-royal"
+        },
+        {
+          "anchor": "custom dog portraits",
+          "href": "/custom-dog-portrait"
+        },
+        {
+          "anchor": "Valentine's delivery dates",
+          "href": "/shipping-returns"
+        },
+        {
+          "anchor": "how your portrait is made",
+          "href": "/about"
+        }
+      ],
+      "breadcrumb": [
+        "Home",
+        "Cat Portraits"
+      ],
+      "cross_link": {
+        "text": "Have a dog too? See our custom dog portraits.",
+        "anchor": "custom dog portraits",
+        "href": "/custom-dog-portrait"
+      }
     },
-
     "about": {
       "path": "/about",
       "content": "content/pages/about.md",
@@ -485,7 +807,7 @@
       "path": "/privacy",
       "content": "content/pages/privacy.md",
       "meta_title": "Privacy Policy | Posterlab",
-      "meta_description": "How Posterlab handles your photos and personal data. Photos are deleted within 24–72 hours if you don't order. Your rights and choices, explained."
+      "meta_description": "How Posterlab handles your photos and personal data. Photos are deleted within 72 hours if you don't order. Your rights and choices, explained."
     },
     "terms": {
       "path": "/terms",
@@ -493,5 +815,26 @@
       "meta_title": "Terms of Service | Posterlab",
       "meta_description": "The terms for ordering a framed pet portrait from Posterlab: previews, your photo, pricing, delivery, damage guarantee and returns."
     }
+  },
+  "trust": {
+    "title": "We're new. So see it first.",
+    "rows": [
+      [
+        "Before you pay",
+        "You see the finished portrait. Two free previews, no card."
+      ],
+      [
+        "How it's made",
+        "With AI, from your photo. Printed and framed in the USA."
+      ],
+      [
+        "If it's damaged",
+        "Send a photo within 14 days. We send a new one, free."
+      ],
+      [
+        "Who answers",
+        "Viking, who runs Posterlab. {{SUPPORT_EMAIL}}"
+      ]
+    ]
   }
 }

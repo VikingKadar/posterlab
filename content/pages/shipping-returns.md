@@ -4,8 +4,8 @@ path: /shipping-returns
 status: draft (fill placeholders)
 proposals_need_ok:
   - "Digital files: no refund once delivered, fix or replace if faulty"
-  - "Cancellations: full refund within {{CANCEL_WINDOW}} (match when the Artelo order is submitted)"
-  - "Lost packages: free replacement after {{LOST_PACKAGE_DAYS}} business days without tracking movement"
+  - "Cancellations: full refund within 1 hour (match when the Artelo order is submitted)"
+  - "Lost packages: free replacement after 5 business days without tracking movement"
 ---
 
 # Shipping & Returns
@@ -46,11 +46,11 @@ Every portrait is made to order from your own photo, so we can't accept returns 
 
 ## Digital files
 
-Digital files are delivered instantly, so they can't be refunded once delivered. If a file is faulty or won't open, email us and we'll fix it or send a new one.
+Unopened, undownloaded digital files can be refunded within 7 days of purchase. Once a digital file has been downloaded, it can't be refunded. If a file is faulty or won't open, email us and we'll fix it or send a new one.
 
 ## Cancellations
 
-Production starts quickly. You can cancel for a full refund within **{{CANCEL_WINDOW}}** of placing your order. After that, your portrait is already being printed.
+Production starts quickly. You can cancel for a full refund within **1 hour** of placing your order. After that, your portrait is already being printed.
 
 ## Wrong address
 
@@ -58,7 +58,7 @@ Please double-check your shipping address at checkout. If you spot a mistake, em
 
 ## Lost packages
 
-If your tracking hasn't moved for {{LOST_PACKAGE_DAYS}} business days, email us. We'll work with the carrier, and if the package is lost, we'll send a new portrait free.
+If your tracking hasn't moved for 5 business days, email us. We'll work with the carrier, and if the package is lost, we'll send a new portrait free.
 
 ## Questions
 

@@ -8,6 +8,9 @@ review_notes:
   - "Keep the AI-training sentence only if every image API used (incl. Google's) contractually does not train on inputs at the tier you pay for."
   - "Only promise to honor Global Privacy Control if the site actually does it."
   - "Legal basis for analytics/ad cookies for US visitors (consent vs legitimate interest) needs the lawyer's call."
+  - "Meta Pixel: Posterlab and Meta are joint controllers for collection and transmission (CJEU Fashion ID). Accept Meta's Controller Addendum in Business Manager."
+  - "Keep the session-recording sentence only if PostHog masks inputs and the upload/preview elements."
+  - "Signed DPAs (GDPR Art. 28) needed with every provider in the table; check DPF certification or SCCs per US provider."
 ---
 
 # Privacy Policy
@@ -17,7 +20,7 @@ review_notes:
 ## The short version
 
 - We use your photo only to make your portrait.
-- If you don't order, your photo and preview are deleted automatically within 24–72 hours.
+- If you don't order, your photo and preview are deleted automatically within 72 hours.
 - If you order, we keep them for 30 days to print, ship and fix any problem, then delete them.
 - We don't sell your personal information for money.
 - We use analytics and advertising tools to understand our site and measure our ads. You can opt out.
@@ -31,12 +34,16 @@ Posterlab is run by **{{COMPANY_LEGAL_NAME}}** (org. no. {{ORG_NUMBER}}), {{COMP
 
 | What | Why we use it | Legal basis (GDPR) | How long we keep it |
 |---|---|---|---|
-| **Your photo and the previews made from it** | To create your preview and, if you order, your printed portrait | Performing our agreement with you, or steps you ask for before it | 24–72 hours without an order · 30 days after an order |
+| **Your photo and the previews made from it** | To create your preview and, if you order, your printed portrait | Performing our agreement with you, or steps you ask for before it | 72 hours without an order · 30 days after an order |
 | **Your email address** (if you give it) | To send your preview link, order emails and, if you agree, reminders and offers | Our agreement with you · your consent for marketing | Until you unsubscribe, or as long as needed for your order |
 | **Order details:** name, shipping address, email, items, price | To print, ship and support your order | Performing our agreement with you | 7 years for accounting records, as Swedish bookkeeping law requires |
 | **Payment details** | To take payment. Stripe processes your card; we only see limited details, such as card brand and last four digits | Performing our agreement with you | As part of accounting records |
 | **Device and usage data:** pages viewed, clicks, approximate location, browser, ad and campaign parameters, session recordings | To understand how the site is used, fix problems and measure our ads | {{ANALYTICS_LEGAL_BASIS}} | {{ANALYTICS_RETENTION}} |
 | **Security data:** IP address, bot-check results | To prevent abuse and enforce the free-preview limit | Our legitimate interest in keeping the service safe | {{SECURITY_RETENTION}} |
+
+## Session recordings
+
+{{SESSION_RECORDING_SENTENCE}}
 
 ## Your photo
 
@@ -70,6 +77,10 @@ We don't sell personal information for money. We do use Meta's advertising tools
 
 You can opt out at any time with the **Your Privacy Choices** link in the footer. {{GPC_SENTENCE}}
 
+When our site uses the Meta Pixel, Posterlab and Meta are jointly responsible for collecting that data and sending it to Meta. What Meta does with it afterwards is Meta's responsibility, described in Meta's own privacy policy.
+
+Some US state privacy laws apply only to businesses above certain size thresholds. We offer these choices to everyone anyway.
+
 To stop marketing emails, use the unsubscribe link in any email.
 
 ## International transfers
@@ -92,6 +103,14 @@ If you live in a US state with its own privacy law, you can also opt out of the 
 Email **{{PRIVACY_EMAIL}}** to make a request. We'll answer within one month. We may need to confirm your identity first.
 
 You can also complain to the Swedish Authority for Privacy Protection (IMY) at imy.se, or to your local data protection authority.
+
+## Do you have to give us your data?
+
+You can browse without giving us anything. To get a preview, you need to upload a photo. To order, you need to give us your name, email and shipping address, because we can't deliver without them. Marketing emails are always optional.
+
+## Automated decisions
+
+We don't make decisions about you that are based solely on automated processing and that have legal or similarly significant effects. AI creates your portrait; it doesn't decide anything about you.
 
 ## Children
 

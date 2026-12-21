@@ -15,7 +15,7 @@
       "name": "How does the free preview work?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Upload a photo of your dog or cat, choose The Gallery, The Scandinavian or The Royal, and Posterlab shows your portrait in a frame within seconds. Previews are free, with up to two per person. You only pay if you order, and we print exactly the image you approved, without the watermark."
+        "text": "Upload a photo of your dog or cat and choose one of three styles. Our AI turns the photo into a portrait and shows it in a frame, usually in about 20 seconds. You get two free previews. You only pay if you order, and we print exactly the image you approved, without the watermark."
       }
     },
     {
@@ -23,7 +23,7 @@
       "name": "What size is the portrait, and what frame does it come in?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Every Posterlab portrait is 12×16 inches, printed on archival matte paper and set in a solid wood frame in Black or Natural Oak. It arrives ready to hang. The price is $99 with free US shipping, or $114 with the high-resolution digital file included."
+        "text": "Every Posterlab portrait is 12×16 inches, printed on matte gallery paper and set in a solid wood frame in Black or Natural Oak. It arrives ready to hang. The price is $99 with free US shipping, or $114 with the high-resolution digital file included."
       }
     },
     {
@@ -31,7 +31,7 @@
       "name": "Which styles can I choose from?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Posterlab offers three styles. The Gallery is a classic dark oil-painting look with warm museum light. The Scandinavian is bright, minimal and warm white, made for modern homes. The Royal dresses your pet in an aristocratic uniform: funny at first, surprisingly dignified on the wall. You get two free previews."
+        "text": "Posterlab offers three styles. The Gallery is a classic dark oil-painting style with warm museum light. The Scandinavian is bright, minimal and warm white, made for modern homes. The Royal dresses your pet in an aristocratic uniform: funny at first, surprisingly dignified on the wall. You get two free previews."
       }
     },
     {
@@ -55,7 +55,7 @@
       "name": "What happens to my photo?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Posterlab uses your photo only to make your portrait. If you don't order, your photo and preview are deleted automatically within 24 to 72 hours. If you do order, we keep them for 30 days so we can print, ship and fix any problem with your order, then we delete them for good."
+        "text": "Posterlab uses your photo only to make your portrait. If you don't order, your photo and preview are deleted automatically within 72 hours. If you do order, we keep them for 30 days so we can print, ship and fix any problem with your order, then we delete them for good."
       }
     },
     {
@@ -63,7 +63,7 @@
       "name": "Where are Posterlab portraits printed and framed?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Every Posterlab portrait is printed and framed in the USA by our US production partner, then shipped to your door. Posterlab is a Swedish design studio, so the styles are designed in Sweden while your portrait is made close to home. That means faster delivery and no customs fees."
+        "text": "Every Posterlab portrait is printed and framed in the USA by our US production partner, then shipped to your door. Posterlab is a Swedish design studio, so the styles are designed in Sweden while your portrait is made close to home. Every order ships from within the United States."
       }
     }
   ]
