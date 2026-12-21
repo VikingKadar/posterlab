@@ -1,62 +1,37 @@
-# Posterlab — AGENTS.md (v2.3 Council-Locked)
+# Posterlab — AGENTS.md (v2.4 Multi-AI Council Locked)
 
 Single source of truth for all coding agents working on `VikingKadar/posterlab`.
 Shared cross-AI memory lives in **Hindsight (bank `viking`)**; repo rules and modular skills live here and in `.agents/skills/`.
 
-> **STOP & READ FIRST:** Before touching code, read `docs/DEEPSEEK-START-HERE.md` and the relevant `.agents/skills/*/SKILL.md` files. Do **NOT** merge PR #3 or enable live Stripe until all P0 checks in `docs/v23/2-BLUEPRINT.md` pass.
+> **STOP & READ FIRST:** Before touching code, read `docs/DEEPSEEK-START-HERE.md` and the relevant `.agents/skills/*/SKILL.md` files. Do **NOT** merge PR #3 or enable live Stripe until all P0 checks pass.
 
-## v2.3 Multi-AI Council Locks (22 Dec 2026 — Supersedes All Earlier Versions)
+## v2.4 Council Locks (22 Dec 2026 — Supersedes All Earlier Versions)
 
-1. **Print Master & Bleed (Verified against Artelo Open API schema):**
-   - Exact print file: **`3675 × 4875 px @ 300 DPI`** (`12.25" × 16.25"`, `-37.5 px` bleed). Never send `3600 × 4800`.
-   - Topaz async upscale (`Upscale High Fidelity V3`, `crop_to_fill=true`). Persist `topazProcessId` before polling.
-2. **FTC Paper & Frame Locks (Zero `"archival"` in Customer Copy):**
-   - Artelo `MattePoster` (195 gsm) is explicitly **`Archival: No`**. The word `"archival"` is **BANNED** from all customer-facing copy (`content/`, `docs/copy/`, `templates/`, UI, emails, ads). Use `"matte gallery paper"` or `"195 gsm matte poster paper"`.
-   - Never write `"no glare, no shine"` (Artelo standard frames have acrylic). Use `"wood frame"` / `"oak frame"` unless Artelo confirms solid wood in writing.
-3. **Gemini Preview Lock (2K + Privacy):**
-   - Model `gemini-nano-banana-3`, `aspect_ratio: "3:4"`, **`image_size: "2K"`** (`1752×2336`, `$0.0504`, ~2.1× upscale), `store: false` on every call (paid tier).
-   - Atomic Redis Lua quota (`2/session`, `10/IP/day`, `$25/day` micro-USD cap) with mandatory `refundPreview()` rollback on generation failure.
-   - Strip all EXIF/GPS on upload via `sharp` (`.autoOrient()`, NO `.withMetadata()`). Delete raw upload immediately after processing.
-4. **Payments, Queues & Private Storage (P0 Bug Fixes):**
-   - Run `assertLiveReady(process.env)` — never allow mock fallbacks when `STRIPE_SECRET_KEY` starts with `sk_live_`.
-   - Persist **every** paid Stripe session (including stale browser tabs), expire old open sessions on change, and enqueue durable QStash fulfillment even on duplicate webhook deliveries.
-   - Zero local `.data/` storage in production — use private Cloudflare R2 / Vercel Blob with >=7-day signed print URLs for Artelo.
-5. **Hybrid Meta CAPI + PostHog Privacy:**
-   - Fire Meta `Purchase` via **Hybrid** (Server CAPI immediately on Stripe payment, completely decoupled from Topaz/Artelo + Browser Pixel with identical `event_id = "purchase_" + checkoutSessionId`).
-   - Track delivery/retry status separately per platform. Capture customer `fbp`, `fbc` (`fb.1.<ms>.<fbclid>`), IP, and UA at checkout (never Stripe's webhook IP).
-   - Mask every customer image in PostHog Replay (`ph-no-capture` + `blockSelector`).
-6. **Locked Policies & Disclosure:**
-   - **Open AI disclosure** directly under the CTA button: **YES**.
-   - **Manual likeness review in MVP:** **NO** (solve via 150-image quality test + Zoom/Original toggle).
-   - **Unpurchased preview deletion:** **72 hours** hard access cutoff + physical purge.
-   - **Cancellation hold:** **1 hour** before physical Artelo submission.
-   - **Lost package replacement:** after **5 business days** without tracking movement.
-   - **Digital file refund:** **7-day** refund if unopened/undownloaded.
-7. **Budget & Jan 22 Decision Gate (Locked v2.3):**
-   - Total risk cap: **50,000 kr** (including **20,000 kr** liquidity buffer).
-   - Ad spend cap: **23,000 kr** until the first Stripe USD payout lands. Week 1 test budget: **8,000 kr** (1 campaign, 1 ad set, 5 distinct creative concepts).
-   - **Jan 22 hard gate:** `0–9` purchases = **STOP**; `10–24` = **HOLD & OPTIMIZE**; `25+` = **SCALE** (only after Stripe payout lands).
-8. **Locked Design System (v2.3):**
-   - Colors: `#FAF9F6` (paper), `#1C1C1C` (ink & CTA), `#6B2D38` (burgundy accent — never a button).
-   - Fonts: `Newsreader` + `Instrument Sans` via `next/font/google`.
-   - Pricing: `$99` / `$114` / `$149` (framed as *"The second is $50"*, never *"$50 off"*) / `$164`. Gift Reveal PDF included in flow + email (no extra checkout screen).
+1. **Print Master & Bleed (Artelo Open API schema):** Exact print file **`3675 × 4875 px @ 300 DPI`** (`12.25" × 16.25"`, `-37.5 px` bleed). Topaz async upscale (`Upscale High Fidelity V3`, `crop_to_fill=true`). Persist `topazProcessId` before polling.
+2. **FTC Paper & Frame Locks (Zero `"archival"` in Customer Copy):** Artelo `MattePoster` (195 gsm) is `Archival: No`. The word `"archival"` is **BANNED** from all customer-facing copy (`content/`, `docs/copy/`, `templates/`, UI, emails, ads) — use `"matte gallery paper"`. Never write `"no glare, no shine"` (acrylic glazing).
+3. **Gemini 2K + Mandatory `store: false`:** Model `gemini-nano-banana-3`, `aspect_ratio: "3:4"`, **`image_size: "2K"`** (`1752×2336`, `$0.0504`, ~2.1× upscale). **Every call MUST pass `store: false`** (paid tier otherwise retains customer photos for 55 days, violating our 72-hour privacy promise). Atomic Redis Lua quota (`2/session`, `10/IP/day`, `$25/day` micro-USD) with `refundPreview()` rollback on failure. Strip EXIF/GPS via `sharp` (`.autoOrient()`, NO `.withMetadata()`).
+4. **All 4 Physical Package Totals in Frontend + Backend + Stripe:** `$99` (1 framed), `$114` (1 + digital), `$149` (2-pack, *"The second is $50"*), **`$164` (2-pack + digital)** — fix the PR #3 backend bug that rejects 2-pack + digital! Digital checkbox is never pre-selected.
+5. **Safari `390×664` Editorial UI & Open AI Disclosure:** Palette `#FAF9F6` (paper), `#1C1C1C` (ink & CTA), `#6B2D38` (burgundy accent — never a button); fonts `Newsreader` + `Instrument Sans`. Headline, price, CTA, and open AI disclosure MUST all be visible above Safari's bottom bar on `390×664`. **NO uppercase eyebrow labels above headlines, NO `→` arrows in buttons**, NO fake reviews, NO manual likeness review in MVP.
+6. **Payments, Queues & Private Storage:** Run `assertLiveReady(process.env)` to block live Stripe (`sk_live_`) if any key is missing. Persist every paid session (including stale tabs), expire old open sessions on change, enqueue durable QStash fulfillment even on duplicate webhook deliveries. Private R2/Blob storage only (>=7-day signed print URLs).
+7. **Hybrid Meta CAPI + PostHog Privacy (Exact Timestamps):**
+   - `event_time` = **10-digit Unix seconds** of payment.
+   - `fbc` & `fbp` `creationTime` = **13-digit milliseconds (`Date.now()`)** — fix PR #3 `tracking.ts` seconds fallback!
+   - Fire Meta `Purchase` via Hybrid (Server CAPI immediately after verified Stripe payment, decoupled from Topaz/Artelo + Browser Pixel with identical `event_id`). Separate per-platform retry status (`1m/5m/15m/60m/180m/360m`). Exclude test/mock/QA/$0 orders. Mask all customer images in PostHog (`ph-no-capture` + `blockSelector`).
+8. **Locked Policies:** `72 hours` hard preview deletion cutoff + purge; `1 hour` cancellation hold before Artelo submission; `5 business days` lost package replacement; `7-day` unopened digital refund.
+9. **Capital Controls, Jan 22 Gate & Economic Nexus:** `50,000 kr` total (`7,000` startup, `23,000` cumulative Meta cap until settled live Stripe bank credit in AB account, `+10,000` conditional after bank reconciliation, `10,000` protected liquidity buffer). Separate cashflow check for Artelo outlays. **Jan 22 rule:** `0–9` = STOP, `10–24` = HOLD, `25+` = SCALE (requires CPA < $35, >= $0.75 contribution/click, settled Stripe cash). Automated 75% US Economic Nexus state threshold monitoring.
 
-## Modular Repo Skills (`.agents/skills/`)
-Always load the relevant skill before working in its domain:
-- `stripe-webhooks-idempotency` — Stripe Checkout, raw-body webhook verify, stale-tab safety, `assertLiveReady`, 1h hold
-- `r2-storage-qstash-queues` — Private R2/Blob, QStash `Receiver.verify`, resumable steps, atomic Redis Lua quota, 72h purge
-- `meta-capi-posthog-tracking` — Hybrid Meta CAPI + Pixel dedup, SHA-256 user_data, separate retries, `ph-no-capture` masking
-- `image-pipeline-artelo-3675` — `sharp` EXIF strip, Gemini 2K `store:false`, Topaz `3675×4875`, Artelo schema & `holidayFees`
-- `editorial-design-system-v23` — `#FAF9F6`/`#1C1C1C`/`#6B2D38`, Newsreader/Instrument Sans, 390×844 mobile UX, open AI disclosure
-- `posterlab-rules` — core product, funnel, and privacy rules
-- `cro-checklist` — Berghs mobile-first CRO checklist & funnel diagnostics
-- `tracking-events` — funnel events & UTM rules
-- `margin-calc` — Artelo + Swedish Stripe USD margin model & CPA rules
-- `seo-geo` — GEO (40–60 word citable answers) & E-E-A-T standards
+## Canonical Repo Skills (`.agents/skills/`)
+Read the relevant skill before working in its domain:
 
-## Reference Implementation & Copy Sources
-- **Tested v2.3 reference modules (67/67 passing tests):** `reference/v23/src/` and `reference/v23/tests/v23/`
-- **Technical audit & blueprint:** `docs/v23/1-REVISION.md`, `docs/v23/2-BLUEPRINT.md`, `docs/v23/3-PROMPTER-OCH-TEST.md`
-- **Verified GitHub research repos:** `docs/AI-RESEARCH-REPOS.md`
-- **Locked US English copy (0 `archival` hits):** `content/site-copy.json`, `content/faq-schema.json`, `content/pages/*.md`, `docs/copy/*.md`, `templates/gift-reveal.html`
-- **Interactive calculator & legal:** `docs/strategy/posterlab-calculator.html`, `docs/legal/ftc-claims-audit.md`, `docs/legal/jurist-fragor.md`
+### Core v2.4 Engineering & Operations Skills (8 Repo-Verified Skills)
+1. `editorial-ui-components` — Next.js App Router + Tailwind v4 tokens, Newsreader/Instrument Sans, Safari `390×664` geometry, no AI-slop tells (eyebrows/arrows)
+2. `gemini-2k-portrait-prompts` — `gemini-nano-banana-3` 2K `3:4`, mandatory `store: false`, EXIF/GPS strip, 6 modular prompt recipes, 50-photo / 150-gen quality gate
+3. `mobile-cro-trust` — Mobile funnel, open AI disclosure under CTA, 2-decision picker (`$99/$114/$149/$164` frontend + backend fix), zero-review trust block
+4. `hybrid-capi-attribution` — Hybrid Meta CAPI + Pixel dedup, exact 10-digit `event_time` vs 13-digit ms `fbc`/`fbp`, separate per-platform retries, PostHog `ph-no-capture` masking
+5. `launch-ops-and-guardrails` — Integer-öre capital controls (`23k` cap → `+10k` after bank credit), Artelo cashflow guard, Jan 22 `0–9/10–24/25+` gate, 75% US Economic Nexus monitoring
+6. `stripe-webhooks-idempotency` — Raw-body `constructEvent`, stale-tab session safety, `assertLiveReady`, 1-hour cancellation hold
+7. `r2-storage-qstash-queues` — Private R2/Blob, QStash `Receiver.verify` against canonical URL, resumable fulfillment steps, atomic Redis Lua quota, 72h hard cutoff + purge
+8. `image-pipeline-artelo-3675` — `sharp` EXIF strip, Topaz async `3675×4875 @ 300 DPI`, Artelo Open API schema, `holidayFees`, `MattePoster` NOT archival
+
+### Baseline Strategy & Funnel Reference Skills
+- `posterlab-rules`, `cro-checklist`, `tracking-events`, `margin-calc`, `seo-geo` (where any older detail conflicts with v2.4, the 8 v2.4 skills above win).

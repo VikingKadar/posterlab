@@ -91,6 +91,8 @@ Every PR that touches checkout, generation, storage or tracking gets checked aga
 - [ ] Per-IP burst limit (sliding window) as well.
 - [ ] $25/day spend cap: an atomic `INCRBYFLOAT` per UTC day in Redis, checked before calling the model. Fails closed with a friendly message. Alert at 80%.
 - [ ] Uploads: MIME sniffing, size limit, server-side HEIC conversion, and **EXIF stripped** (GPS data can reveal a home address) before storing or sending to any provider.
+- [ ] Every Gemini call sends `store: false`. The Interactions API stores requests by default (55 days on paid projects), which breaks the 72h deletion promise.
+- [ ] Customer images use `unoptimized` in `next/image`, so no cached copy outlives the original.
 - [ ] Private storage bucket, signed URLs with a short TTL (≤ 15 min), no public listing.
 - [ ] Scheduled deletion (Vercel Cron, at least hourly): unordered originals + previews after **72h**; ordered files after **30 days**. Deletes storage objects **and** database rows.
 - [ ] No image URLs, emails or addresses in logs.

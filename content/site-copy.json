@@ -2,12 +2,12 @@
   "_meta": {
     "brand": "Posterlab",
     "locale": "en-US",
-    "version": "2.3 · 2026-12-21",
+    "version": "2.4 · 2026-12-22",
     "source_of_truth": "docs/MASTERPLAN.md v2.1",
     "notes": "Paste-ready strings for the Next.js site. Keys are stable; values are final copy. {{PLACEHOLDERS}} must be filled from real data. Never ship a placeholder as live text. Conditional strings are marked with a _condition key: ship them only when the condition is true.",
     "global_claim_checks": {
       "solid_wood": "Every 'solid wood' string depends on Artelo confirming the 12×16\" Black and Natural Oak frames are solid wood. If veneer/MDF/composite: replace 'Solid Wood Frame' with 'Wood Frame' everywhere.",
-      "paper_claim": "LOCKED v2.3 FTC RULE: Artelo MattePoster (195 gsm) is non-archive-rated. Always write matte gallery paper or 195 gsm matte poster paper. Never write museum-grade.",
+      "paper_claim": "LOCKED v2.4 FTC RULE: Artelo MattePoster (195 gsm) is non-archive-rated. Always write 'matte gallery paper' or '195 gsm matte poster paper'. Never write 'museum-grade'.",
       "oil_painting": "Never call the product an 'oil painting'. Always 'oil-painting style'.",
       "twenty_seconds": "'About 20 seconds' only if p90 generation_ms + upload stays under ~20s. Otherwise use 'in seconds' or the real number."
     },
@@ -40,23 +40,17 @@
     "cta": "Preview Free"
   },
   "hero": {
-    "eyebrow": "Valentine's Day Gift · Printed & Framed in the USA",
     "h1": "Their favorite face, framed for Valentine's.",
     "h1_alternates": [
       "For you two. And the one between you.",
       "The Valentine's gift that stays on the wall."
     ],
-    "subhead": "Upload a photo of their dog or cat. See the finished portrait in its frame before you pay a cent.",
+    "subhead": "See your dog or cat's finished portrait before you pay a cent.",
     "price_anchor": "$99 framed, 12×16\", free US shipping",
     "cta_primary": "See their portrait free",
-    "trust_row": [
-      "Free instant preview",
-      "Printed & framed in the USA",
-      "Includes a Gift Reveal PDF"
-    ],
     "image_inset_label": "The original",
     "deadline_note": "Order by {{ORDER_BY_DATE}} for Valentine's delivery.",
-    "cta_microcopy": "No account, no card. Made with AI from your photo, then printed and framed in the USA."
+    "cta_microcopy": "Made with AI from your photo, then printed and framed in the USA."
   },
   "examples": {
     "title": "From phone snapshot to gallery wall.",
@@ -96,7 +90,7 @@
   "styles": {
     "section_title": "Three gallery-grade styles. One unmistakable face.",
     "section_subtitle": "Pick the one that fits their pet and their home.",
-    "card_cta": "Preview in {{STYLE_NAME}} →",
+    "card_cta": "Preview in {{STYLE_NAME}}",
     "items": [
       {
         "id": "gallery",
@@ -420,7 +414,7 @@
       "meta_description": "The Gallery: a classic oil-painting style for your dog or cat, framed 12×16\". $99, printed & framed in the USA, free shipping. Preview free.",
       "h1": "The Gallery: a classic oil-painting style for your pet.",
       "subhead": "Deep shadows, warm light, a face that looks like it's hung in a museum for a century. Framed 12×16\", $99.",
-      "cta": "Preview in The Gallery →",
+      "cta": "Preview in The Gallery",
       "faq": [
         {
           "q": "What does The Gallery style look like?",
@@ -461,7 +455,7 @@
       "meta_description": "The Scandinavian: a bright, minimal portrait of your dog or cat, framed 12×16\". $99, printed & framed in the USA, free shipping.",
       "h1": "The Scandinavian: a modern, minimalist pet portrait.",
       "subhead": "Warm white space and clean lines, designed in Sweden for light, modern homes. Framed 12×16\", $99.",
-      "cta": "Preview in The Scandinavian →",
+      "cta": "Preview in The Scandinavian",
       "faq": [
         {
           "q": "What makes a pet portrait Scandinavian?",
@@ -502,7 +496,7 @@
       "meta_description": "The Royal: your dog or cat in full aristocratic uniform, framed 12×16\". $99, printed & framed in the USA, free shipping. Preview free.",
       "h1": "The Royal: your pet, finally given their title.",
       "subhead": "Medals, collar, dignity intact. Funny for a second, then strangely majestic. Framed 12×16\", $99.",
-      "cta": "Preview in The Royal →",
+      "cta": "Preview in The Royal",
       "faq": [
         {
           "q": "Is The Royal funny or serious?",
@@ -541,7 +535,6 @@
       "path": "/custom-dog-portrait",
       "meta_title": "Custom Dog Portrait, Framed 12×16\" | Posterlab",
       "meta_description": "A custom dog portrait from your photo in 3 gallery styles. Framed 12×16\", printed & framed in the USA. $99, free shipping, free preview.",
-      "eyebrow": "Custom Dog Portraits · Printed & Framed in the USA",
       "h1": "Custom dog portraits, framed and ready for the wall.",
       "subhead": "Upload a photo of your dog and see it as a gallery portrait in about 20 seconds. Free to preview.",
       "price_anchor": "Framed 12×16\" · $99 · Free US shipping",
@@ -583,7 +576,7 @@
           "a": "Yes. A Posterlab portrait can be a gentle way to keep a dog you've lost close by. Choose a photo that feels like them, ideally sharp and well lit, and preview it free before you order. The framed portrait is printed and framed in the USA and arrives ready to hang."
         }
       ],
-      "bottom_cta": "See your dog framed in about 20 seconds →",
+      "bottom_cta": "See your dog framed in about 20 seconds",
       "photo_guide": {
         "title": "How to take a great photo of your dog",
         "steps": [
@@ -668,7 +661,6 @@
       "path": "/custom-cat-portrait",
       "meta_title": "Custom Cat Portrait, Framed 12×16\" | Posterlab",
       "meta_description": "A custom cat portrait from your photo in 3 gallery styles. Framed 12×16\", printed & framed in the USA. $99, free shipping, free preview.",
-      "eyebrow": "Custom Cat Portraits · Printed & Framed in the USA",
       "h1": "Custom cat portraits, framed for the house they already run.",
       "subhead": "Upload a photo of your cat and see it as a gallery portrait in about 20 seconds. Free to preview.",
       "price_anchor": "Framed 12×16\" · $99 · Free US shipping",
@@ -710,7 +702,7 @@
           "a": "Yes, if it's sharp. An older phone photo usually works when your cat's face fills a good part of the frame and the eyes are in focus. Very small or heavily compressed images, like screenshots of old social posts, carry less detail. Try it with a free preview before you order."
         }
       ],
-      "bottom_cta": "See your cat framed in about 20 seconds →",
+      "bottom_cta": "See your cat framed in about 20 seconds",
       "photo_guide": {
         "title": "How to photograph a cat who won't pose",
         "steps": [
