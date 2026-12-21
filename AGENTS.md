@@ -3,6 +3,24 @@
 Single source of truth for all coding agents working on `VikingKadar/posterlab`.
 Shared cross-AI memory lives in **Hindsight (bank `viking`)**; repo rules and skills live here and in `.agents/skills/`.
 
+## v2.2 Pre-Build Locks (P0/P1/P2) — låsta 21 dec 2026
+
+Dessa krav går före allt annat i detta dokument vid konflikt.
+
+1. **P0 Server-side attribuering:** Spara first-touch + last-touch (`fbclid`, `_fbc`, `_fbp`, `gclid`, alla `utm_*`) server-side, kopplat till `preview_id` och `order_id` — inte bara `sessionStorage`. `event_id` ska vara deterministiskt (t.ex. härlett från Stripe `checkout.session.id` + eventnamn) så samma värde återanvänds vid webhook-retries. 100 % registrerade betalningar ≠ 100 % korrekt attribuering.
+2. **P0 Återställning i `/create`:** Varje session får ett unikt `preview_id` med säker (signerad, ej gissningsbar) återställnings-URL. Båda genererade previews, vald ram och paket sparas och återställs efter omladdning, tappad Instagram-webbläsare och avbruten Stripe Checkout (inom 24–72h lagringsfönstret). Misslyckade AI-genereringar drar ALDRIG av från kvoten på 2 previews.
+3. **P0 Uppdelade preview-event:** `preview_requested` (generering startad), `preview_generated` (server-side, bild klar), `preview_viewed` (klient, faktiskt renderad för kunden) och `preview_failed` (timeout/fel). `landing_view` skickas en gång per relevant session; upprepningsbara event som `variant_changed` skickas vid varje ändring.
+4. **P1 Tvåpack MVP:** Samma motiv, samma ram, samma US-adress = **$149** (**$164** med `+$15` digital fil). Flerdjurs-/flerramskonfigurator skjuts till Fas 2.
+5. **P2 SEO-hygien:** Uttrycklig `noindex` på `/create` (även utan query-parametrar). De 5 SEO-landningssidorna (`/styles/*`, `/custom-dog-portrait`, `/custom-cat-portrait`) får unika hund- resp. kattfotoguider, stilspecifika FAQ:er och internlänkning mellan djurslag och stilar. Inget antagande om omedelbar indexering eller $0 CPA.
+
+### Verifieringsflaggor från Claude (öppna före launch)
+- GDPR gäller svenskt AB även för US-kunder — `privacy.md` är GDPR-först; juristgranskning krävs före launch (även `terms.md`).
+- "Never used for AI training" kräver betald Google Gemini API-nivå (raden visas bara om det stämmer).
+- Tryckfilsupplösning 12×16": `3600×4800 px` vs `3675×4875 px` (1/8" utfall) — fastställs mot Artelos krav vid provtrycksbeställning.
+- MVP: 1 husdjur per porträtt — bekräftas.
+- 3 policydefaults bekräftas: avbeställningsfönster, ersättning vid försvunnet paket, ingen återbetalning på levererade digitala filer.
+- Antagna FTC-formuleringar: "archival matte paper" (inte "museum-grade") och "oil-painting style" (inte "oil painting").
+
 ## Locked Business & Product Facts (Dec 21, 2026)
 - **Entity & Market:** Swedish AB selling **100% to USA** in Phase 1 (UK paused due to UK VAT from £0).
 - **Valentine's 2027 Timeline:** Soft ad launch ~Jan 15, hard review Jan 22, cautious physical cutoff Jan 28–29 (strict ~Feb 2–3), digital/gift-reveal sales continue through Feb 14.

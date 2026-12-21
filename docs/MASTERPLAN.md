@@ -1,8 +1,28 @@
 # Posterlab — Komplett Masterplan (A–Ö) före byggstart
 
-> **Version:** v2.1 (Låst planeringsunderlag före kodstart)  
+> **Version:** v2.2 (v2.1 + ChatGPT-korrigeringar P0/P1/P2, låst 21 dec 2026)  
 > **Datum:** 21 december 2026  
 > **Syfte:** Komplett, heltäckande beslut- och ritningsdokument för målgrupper, stilar, plattformsval (Webflow vs Next.js), verktygsstack, sajtarkitektur, sid-för-sid-wireframes, loggaplacering, bildproduktion, CRO, SEO/GEO och Google Tag Manager (GTM) — innan DeepSeek Harness skriver en enda rad kod.
+
+---
+
+## v2.2 Pre-Build Locks (P0/P1/P2) — låsta 21 dec 2026
+
+Dessa krav går före allt annat i detta dokument vid konflikt.
+
+1. **P0 Server-side attribuering:** Spara first-touch + last-touch (`fbclid`, `_fbc`, `_fbp`, `gclid`, alla `utm_*`) server-side, kopplat till `preview_id` och `order_id` — inte bara `sessionStorage`. `event_id` ska vara deterministiskt (t.ex. härlett från Stripe `checkout.session.id` + eventnamn) så samma värde återanvänds vid webhook-retries. 100 % registrerade betalningar ≠ 100 % korrekt attribuering.
+2. **P0 Återställning i `/create`:** Varje session får ett unikt `preview_id` med säker (signerad, ej gissningsbar) återställnings-URL. Båda genererade previews, vald ram och paket sparas och återställs efter omladdning, tappad Instagram-webbläsare och avbruten Stripe Checkout (inom 24–72h lagringsfönstret). Misslyckade AI-genereringar drar ALDRIG av från kvoten på 2 previews.
+3. **P0 Uppdelade preview-event:** `preview_requested` (generering startad), `preview_generated` (server-side, bild klar), `preview_viewed` (klient, faktiskt renderad för kunden) och `preview_failed` (timeout/fel). `landing_view` skickas en gång per relevant session; upprepningsbara event som `variant_changed` skickas vid varje ändring.
+4. **P1 Tvåpack MVP:** Samma motiv, samma ram, samma US-adress = **$149** (**$164** med `+$15` digital fil). Flerdjurs-/flerramskonfigurator skjuts till Fas 2.
+5. **P2 SEO-hygien:** Uttrycklig `noindex` på `/create` (även utan query-parametrar). De 5 SEO-landningssidorna (`/styles/*`, `/custom-dog-portrait`, `/custom-cat-portrait`) får unika hund- resp. kattfotoguider, stilspecifika FAQ:er och internlänkning mellan djurslag och stilar. Inget antagande om omedelbar indexering eller $0 CPA.
+
+### Verifieringsflaggor från Claude (öppna före launch)
+- GDPR gäller svenskt AB även för US-kunder — `privacy.md` är GDPR-först; juristgranskning krävs före launch (även `terms.md`).
+- "Never used for AI training" kräver betald Google Gemini API-nivå (raden visas bara om det stämmer).
+- Tryckfilsupplösning 12×16": `3600×4800 px` vs `3675×4875 px` (1/8" utfall) — fastställs mot Artelos krav vid provtrycksbeställning.
+- MVP: 1 husdjur per porträtt — bekräftas.
+- 3 policydefaults bekräftas: avbeställningsfönster, ersättning vid försvunnet paket, ingen återbetalning på levererade digitala filer.
+- Antagna FTC-formuleringar: "archival matte paper" (inte "museum-grade") och "oil-painting style" (inte "oil painting").
 
 ---
 
@@ -56,7 +76,7 @@ Enligt Hick's Law sjunker mobilkonverteringen för varje val som läggs till inn
 - **Prisstege (USD, Stripe USD-konto):**
   - **Standard (`12×16"` inramad, fri US-frakt):** **$99** (Artelo-kostnad **$32,54** inkl. frakt).
   - **Order Bump i kassan:** **+$15** högupplöst digital fil (utskriftsklar + mobilbakgrund) → totalt **$114**.
-  - **Tvåpack (2× `12×16"` inramad, samma eller olika motiv):** **$149** (**Save $49** jämfört med 2×$99 = $198; andra tavlan kostar $50 extra; Artelo 2-pack-kostnad **$49,54**).
+  - **Tvåpack (2× `12×16"` inramad, samma motiv, samma ram, samma US-adress; $164 med digital fil):** **$149** (**Save $49** jämfört med 2×$99 = $198; andra tavlan kostar $50 extra; Artelo 2-pack-kostnad **$49,54**).
   - **Digital-only ($29):** **Helt dold ur huvudflödet före fysisk leverans-cutoff (2–3 feb).** Visas endast som räddningsplanka via exit-intent när kunden är på väg att lämna, eller som huvudspår **4–14 feb** kombinerat med **Digital-to-Physical Upgrade ($29 direkt Gift Reveal + $85 för fysisk inramad tavla levererad efter Alla hjärtans dag = $114 totalt)**.
 
 ### Katalogarkitektur för Fas 2 (Människor & B2B utan att skada Husdjurs-CRO)
@@ -112,7 +132,7 @@ Det enda hypotetiska skälet att någonsin använda Webflow vore om ni hade en i
 | URL | Typ | Syfte | Indexeras i Google? |
 |---|---|---|---|
 | `/` | Home Page | Huvudlandningssida, varumärkesförtroende, snabb väg in i `/create`. | **JA** |
-| `/create` | Interaktiv 4-stegs App | Stil → Uppladdning → Live Preview & Ram → Kassa (Stripe). | **Nej** (`noindex` på query-varianter, canonical till `/create`) |
+| `/create` | Interaktiv 4-stegs App | Stil → Uppladdning → Live Preview & Ram → Kassa (Stripe). | **Nej** (uttrycklig `noindex` även utan parametrar) |
 | `/styles/the-gallery` | Stil- & Annonslandningssida | Dedikerad sida för *The Gallery* (olja) + förvald stil till `/create?style=gallery`. | **JA** |
 | `/styles/the-scandinavian` | Stil- & Annonslandningssida | Dedikerad sida för *The Scandinavian* + förvald stil till `/create?style=scandinavian`. | **JA** |
 | `/styles/the-royal` | Stil- & Annonslandningssida | Dedikerad sida för *The Royal* + förvald stil till `/create?style=royal`. | **JA** |
@@ -295,7 +315,7 @@ Alla produktfoton på själva tavlan i hemmet ska komma från **riktiga Artelo-p
 
 ### Realistisk Tidplan (Ingen önskedröm)
 - **Jan–Feb 2027 (Alla hjärtans dag):** **Meta Ads bär 95 %+ av trafiken.** En ny domän rankar inte topp 3 på amerikanska köpord på 3 veckor.
-- **Mars–Juni 2027 (Mors dag, Fars dag, Memorial):** Genom att bygga teknisk SEO + GEO 100 % rätt från dag 1 indexeras alla 9 publika sidor omedelbart, börjar samla klick och bygger auktoritet inför Q2–Q4 2027 (gratis, högmarginal-trafik med $0 CPA!).
+- **Mars–Juni 2027 (Mors dag, Fars dag, Memorial):** Genom att bygga teknisk SEO + GEO 100 % rätt från dag 1 kan de publika sidorna börja indexeras och bygga auktoritet inför Q2–Q4 2027 (indexering och ranking är aldrig garanterade eller omedelbara, och SEO kostar tid/innehåll — inte $0 CPA).
 
 ### Nyckelordskarta & URL-Mappning (USA — Hög köpintention)
 
@@ -338,7 +358,7 @@ Enbart webbläsar-pixlar tappar 15–30 % av alla köp på iOS (Safari ITP, adbl
 
 ### Exakt `dataLayer.push()`-Spec för alla 8 Event
 
-Vid sidladdning sparas `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, `utm_term`, `fbclid` och `gclid` i `sessionStorage` (och skickas med i Stripe `metadata` vid checkout).
+Vid sidladdning sparas `utm_*`, `fbclid`, `_fbc`, `_fbp` och `gclid` som first-touch + last-touch server-side kopplat till `preview_id` och `order_id` (se v2.2 P0), och skickas med i Stripe `metadata` vid checkout.
 
 | # | `event`-namn i `dataLayer` | När det triggas | Obligatoriska parametrar | Mappas till Meta | Mappas till GA4 / PostHog |
 |---|---|---|---|---|---|

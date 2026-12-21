@@ -1,6 +1,6 @@
 # Posterlab — Gift Reveal PDF + Email Flows
 
-US English · v2026-12-21
+US English · v2.0 · 2026-12-21 · aligned with docs/MASTERPLAN.md v2.1
 Merge fields in `{{CAPS}}`. `{{FIRST_NAME|there}}` = first name, fallback "there".
 Dates and delivery windows must come from real order and fulfillment data.
 
@@ -41,6 +41,7 @@ Folded card, US Letter. Two versions: **Surprise** (no image) or **Sneak Peek** 
 ## B · Abandoned Preview
 
 Send only to people who gave their email and agreed to emails before previewing.
+B2 links to the preview, so unfinished-order deletion must run at 72h, not 24h. `{{DELETE_DATE}}` = the real deletion time.
 
 ### B1 — 1 hour after preview
 
@@ -116,26 +117,26 @@ Send only to people who gave their email and agreed to emails before previewing.
 
 ---
 
-## D · After the cutoff: Digital Pivot
+## D · After the cutoff: Digital Pivot (masterplan v2.1)
 
-Send from the day after `{{ORDER_BY_DATE}}` until Feb 14.
+Send from the day after `{{ORDER_BY_DATE}}` through Feb 14. Matches `post_cutoff_mode` in `content/site-copy.json`.
 
 **Subject:** Still need a Valentine's gift? You can give it tonight.
-**Preheader:** Print the reveal now. The portrait follows.
+**Preheader:** $29, in your inbox in minutes. Add the frame if you like.
 
 > Hi {{FIRST_NAME|there}},
 >
-> The frame won't arrive by February 14. You still have two good options.
+> A framed portrait won't make it by February 14 anymore. Here's how you still win the day.
 >
-> **1 · Framed, with a reveal tonight — $99**
-> Order now and print your Gift Reveal instantly. Give it on Valentine's Day. The framed portrait arrives **{{POST_CUTOFF_DELIVERY_DATES}}**.
+> **Give it tonight — $29**
+> Their portrait as a high-resolution digital file, plus a printable Gift Reveal. In your inbox within minutes. Print it, frame it, or make it their lock screen.
 >
-> **[ Order Framed + Get the Reveal ]**
+> **[ Get It Tonight — $29 ]**
 >
-> **2 · Instant digital — $29**
-> The high-resolution file, in your inbox within minutes. Print it, frame it, or make it their lock screen tonight.
+> **Want it on the wall too? +$85**
+> Add the framed 12×16" for $114 in total. It's printed and framed in the USA and arrives **{{POST_CUTOFF_DELIVERY_DATES}}**.
 >
-> **[ Get the Digital File ]**
+> **[ Get Both — $114 ]**
 >
 > — Posterlab
 

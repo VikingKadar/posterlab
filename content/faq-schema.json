@@ -15,7 +15,7 @@
       "name": "How does the free preview work?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Upload a photo of your dog or cat, choose The Gallery, The Scandinavian or The Royal, and Posterlab shows your portrait in a frame within seconds. Previews are free, with up to two per person. You only pay if you order, and the portrait we print is exactly the preview you approved."
+        "text": "Upload a photo of your dog or cat, choose The Gallery, The Scandinavian or The Royal, and Posterlab shows your portrait in a frame within seconds. Previews are free, with up to two per person. You only pay if you order, and we print exactly the image you approved, without the watermark."
       }
     },
     {
@@ -47,7 +47,7 @@
       "name": "What if my portrait arrives damaged?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "If your frame or print arrives damaged or defective, email a photo of it to {{SUPPORT_EMAIL}} within {{DAMAGE_CLAIM_DAYS}} days of delivery, and Posterlab will send a free replacement. Because every portrait is made to order from your own photo, we can't accept returns for a change of mind."
+        "text": "If your frame or print arrives damaged or defective, email a photo of it to {{SUPPORT_EMAIL}} within 14 days of delivery, and Posterlab will send a free replacement. Because every portrait is made to order from your own photo, we can't accept returns for a change of mind."
       }
     },
     {
