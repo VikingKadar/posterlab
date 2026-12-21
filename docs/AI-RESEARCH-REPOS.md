@@ -1,0 +1,13 @@
+# Posterlab v2.3 — Verified GitHub Reference Repositories
+
+To eliminate guesswork and prevent AI-generated anti-patterns, the following **7 active, official GitHub repositories** were cloned and inspected on **22 Dec 2026**, and their verified production patterns were distilled directly into `.agents/skills/*/SKILL.md`.
+
+| # | Repository | Verified Commit & Date | Exact Patterns Extracted | Target Skill |
+|---|---|---|---|---|
+| 1 | [`t3dotgg/stripe-recommendations`](https://github.com/t3dotgg/stripe-recommendations) | `f525f50` (2025-02-07) | Single-source-of-truth Stripe sync, eliminating `/success` vs webhook split-brain race conditions, preventing double checkouts across open tabs | `.agents/skills/stripe-webhooks-idempotency/SKILL.md` |
+| 2 | [`stripe/stripe-node`](https://github.com/stripe/stripe-node) | `82fcffb` (2026-12-17) | Official Next.js App Router webhook signing (`examples/webhook-signing/nextjs/app/api/webhooks/route.ts`): raw `await req.text()` + `stripe.webhooks.constructEvent()` | `.agents/skills/stripe-webhooks-idempotency/SKILL.md` |
+| 3 | [`upstash/ratelimit-js`](https://github.com/upstash/ratelimit-js) | `936dca7` (2026-12-21) | Atomic Redis `EVALSHA` / Lua script pattern (`src/single.ts`, `src/lua-scripts/`) for race-free multi-instance preview quotas & micro-USD daily budget caps | `.agents/skills/r2-storage-qstash-queues/SKILL.md` |
+| 4 | [`upstash/qstash-js`](https://github.com/upstash/qstash-js) | `d2e1d46` (2026-12-21) | Serverless durable background jobs, Web Crypto `Receiver.verify()` (`src/receiver.ts`) against canonical public URL, delayed 1h cancellation hold, and `failureCallback` alerts | `.agents/skills/r2-storage-qstash-queues/SKILL.md` |
+| 5 | [`PostHog/posthog-js`](https://github.com/PostHog/posthog-js) | `e4ceaf2` (2026-12-21) | Privacy-safe Next.js App Router replay config: `maskAllInputs: true`, `ph-no-capture` class + `blockSelector` safety net, and query-token redaction in `before_send` | `.agents/skills/meta-capi-posthog-tracking/SKILL.md` |
+| 6 | [`facebook/facebook-nodejs-business-sdk`](https://github.com/facebook/facebook-nodejs-business-sdk) | `83321d0` (2026-12-17) | Official CAPI `ServerEvent` / `UserData` / `ServerSideUtils` (`src/objects/serverside/`): `event_id` dedup, Unix-seconds `event_time`, unhashed `fbp`/`fbc`/IP/UA, and SHA-256 PII normalization | `.agents/skills/meta-capi-posthog-tracking/SKILL.md` |
+| 7 | [`lovell/sharp`](https://github.com/lovell/sharp) | `c9234b9` (2026-12-07) | Metadata stripping (`docs/src/content/docs/api-output.md`, `api-input.md`): `.autoOrient()` + JPEG/PNG output **without** `.withMetadata()` strips EXIF, GPS, and XMP by default; 300 DPI print master handling | `.agents/skills/image-pipeline-artelo-3675/SKILL.md` |

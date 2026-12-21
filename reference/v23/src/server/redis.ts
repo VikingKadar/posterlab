@@ -1,0 +1,24 @@
+/** Smallest Redis surface the server modules need. @upstash/redis satisfies it; tests use an in-memory fake. */
+export interface RedisLike {
+  get<T>(key: string): Promise<T | null>;
+  set(key: string, value: unknown, opts?: { nx?: true; ex?: number }): Promise<unknown>;
+  del(key: string): Promise<number>;
+  incr(key: string): Promise<number>;
+  decr(key: string): Promise<number>;
+  expire(key: string, seconds: number): Promise<number>;
+  eval(script: string, keys: string[], args: (string | number)[]): Promise<unknown>;
+}
+
+const UNLOCK = `if redis.call("get", KEYS[1]) == ARGV[1] then return redis.call("del", KEYS[1]) else return 0 end`;
+
+/** Cross-instance lock. The in-process Map in lib/jobs.ts does not protect separate Vercel instances. */
+export async function withRedisLock<T>(redis: RedisLike, key: string, ttlSeconds: number, task: () => Promise<T>): Promise<T> {
+  const token = `lock-${crypto.randomUUID()}`;
+  const got = await redis.set(`lock:${key}`, token, { nx: true, ex: ttlSeconds });
+  if (!got) throw new Error(`LOCK_BUSY:${key}`);
+  try {
+    return await task();
+  } finally {
+    await redis.eval(UNLOCK, [`lock:${key}`], [token]);
+  }
+}
