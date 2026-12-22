@@ -28,27 +28,39 @@ export function DemandFallback({ source = "high-demand" }: { source?: string }) 
 
   if (state === "done") {
     return (
-      <div className="demand-fallback" role="status">
-        <p className="demand-title">You&apos;re on the list.</p>
-        <p>We&apos;ll let you know when previews are available again.</p>
+      <div className="mt-4 rounded-ui border border-rule bg-linen p-5" role="status">
+        <p className="font-serif text-xl">You&apos;re on the list.</p>
+        <p className="mt-1 text-umber">We&apos;ll let you know when previews are available again.</p>
       </div>
     );
   }
 
   return (
-    <div className="demand-fallback">
-      <p className="demand-title">High demand right now, leave your email</p>
-      <form className="demand-form" onSubmit={onSubmit}>
+    <div className="mt-4 rounded-ui border border-rule bg-linen p-5">
+      <p className="font-serif text-xl">High demand right now, leave your email</p>
+      <form className="mt-3 flex flex-wrap gap-2" onSubmit={onSubmit}>
         <label className="sr-only" htmlFor="demand-email">
           Email address
         </label>
-        <input id="demand-email" name="email" type="email" placeholder="you@example.com" autoComplete="email" required />
-        <button className="button" type="submit" disabled={state === "sending"}>
+        <input
+          id="demand-email"
+          name="email"
+          type="email"
+          placeholder="you@example.com"
+          autoComplete="email"
+          required
+          className="min-h-12 flex-1 rounded-ui border border-rule bg-white px-3"
+        />
+        <button
+          className="min-h-12 rounded-ui bg-ink px-4 font-semibold text-paper disabled:opacity-70"
+          type="submit"
+          disabled={state === "sending"}
+        >
           {state === "sending" ? "Saving…" : "Leave my email"}
         </button>
       </form>
       {message ? (
-        <p className="form-error" role="alert">
+        <p className="mt-3 rounded-ui bg-white p-3 text-error" role="alert">
           {message}
         </p>
       ) : null}

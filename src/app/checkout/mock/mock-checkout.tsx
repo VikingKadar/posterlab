@@ -4,15 +4,7 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { US_STATES } from "@/lib/shipping";
 
-export function MockCheckout({
-  previewId,
-  amountCents,
-  payLabel,
-}: {
-  previewId: string;
-  amountCents: number;
-  payLabel: string;
-}) {
+export function MockCheckout({ previewId, amountCents }: { previewId: string; amountCents: number }) {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -46,37 +38,39 @@ export function MockCheckout({
     }
   }
 
+  const fieldClass = "min-h-12 w-full rounded-ui border border-rule bg-white px-3";
+
   return (
-    <form className="form-stack mock-checkout-form" onSubmit={onSubmit}>
-      <p className="mock-note" role="status">
+    <form className="space-y-4" onSubmit={onSubmit}>
+      <p className="rounded-ui border-l-4 border-burgundy bg-linen p-3 text-small text-ink" role="status">
         Stripe is not configured. This is a local test checkout. No card is charged and the printer order is a mock.
       </p>
-      <div className="field-row">
-        <label className="field">
-          <span>Recipient name</span>
-          <input name="name" type="text" autoComplete="name" required />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="grid gap-1">
+          <span className="text-small font-semibold">Recipient name</span>
+          <input name="name" type="text" autoComplete="name" required className={fieldClass} />
         </label>
-        <label className="field">
-          <span>Email</span>
-          <input name="email" type="email" autoComplete="email" required />
+        <label className="grid gap-1">
+          <span className="text-small font-semibold">Email</span>
+          <input name="email" type="email" autoComplete="email" required className={fieldClass} />
         </label>
       </div>
-      <label className="field">
-        <span>Street address</span>
-        <input name="street1" type="text" autoComplete="address-line1" required />
+      <label className="grid gap-1">
+        <span className="text-small font-semibold">Street address</span>
+        <input name="street1" type="text" autoComplete="address-line1" required className={fieldClass} />
       </label>
-      <label className="field">
-        <span>Apartment, suite (optional)</span>
-        <input name="street2" type="text" autoComplete="address-line2" />
+      <label className="grid gap-1">
+        <span className="text-small font-semibold">Apartment, suite (optional)</span>
+        <input name="street2" type="text" autoComplete="address-line2" className={fieldClass} />
       </label>
-      <div className="field-row field-row--three">
-        <label className="field">
-          <span>City</span>
-          <input name="city" type="text" autoComplete="address-level2" required />
+      <div className="grid gap-3 sm:grid-cols-3">
+        <label className="grid gap-1">
+          <span className="text-small font-semibold">City</span>
+          <input name="city" type="text" autoComplete="address-level2" required className={fieldClass} />
         </label>
-        <label className="field">
-          <span>State</span>
-          <select name="state" autoComplete="address-level1" required defaultValue="CA">
+        <label className="grid gap-1">
+          <span className="text-small font-semibold">State</span>
+          <select name="state" autoComplete="address-level1" required defaultValue="CA" className={fieldClass}>
             {US_STATES.map((state) => (
               <option key={state.code} value={state.code}>
                 {state.name}
@@ -84,21 +78,23 @@ export function MockCheckout({
             ))}
           </select>
         </label>
-        <label className="field">
-          <span>ZIP code</span>
-          <input name="zipcode" type="text" inputMode="numeric" autoComplete="postal-code" required />
+        <label className="grid gap-1">
+          <span className="text-small font-semibold">ZIP code</span>
+          <input name="zipcode" type="text" inputMode="numeric" autoComplete="postal-code" required className={fieldClass} />
         </label>
       </div>
       {error ? (
-        <p className="form-error" role="alert">
+        <p className="rounded-ui bg-white p-3 text-error" role="alert">
           {error}
         </p>
       ) : null}
-      <button className="button button-lg button-block" type="submit" disabled={submitting}>
-        {submitting ? "Preparing your order…" : payLabel}
+      <button className="min-h-14 w-full rounded-ui bg-ink font-semibold text-paper disabled:opacity-70" type="submit" disabled={submitting}>
+        {submitting ? "Preparing your order…" : `Place order · $${(amountCents / 100).toFixed(amountCents % 100 === 0 ? 0 : 2)}`}
       </button>
-      <p className="microcopy">Test total: ${(amountCents / 100).toFixed(amountCents % 100 === 0 ? 0 : 2)} · US shipping only</p>
-      <Link className="button-secondary" href={`/preview/${previewId}`}>
+      <p className="text-small text-umber">
+        Test total: ${(amountCents / 100).toFixed(amountCents % 100 === 0 ? 0 : 2)} · US shipping only
+      </p>
+      <Link className="inline-flex min-h-11 items-center rounded-ui border border-ink px-4 font-medium text-ink" href={`/preview/${previewId}`}>
         Back to preview
       </Link>
     </form>

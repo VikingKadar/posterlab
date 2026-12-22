@@ -1,4 +1,4 @@
-import siteCopy from "@/content/site-copy.en-US.json";
+import siteCopy from "../../content/site-copy.json";
 
 export const STYLE_IDS = ["gallery", "scandinavian", "royal"] as const;
 export type StyleId = (typeof STYLE_IDS)[number];
@@ -25,7 +25,7 @@ const STYLE_DETAILS: Record<StyleId, { swatch: StyleSwatch; prompt: string }> = 
   gallery: {
     swatch: { from: "#261C18", to: "#5A3A2C", accent: "#B08D57" },
     prompt:
-      "Create a classic museum-quality oil painting portrait of the pet in the uploaded photo, in the style of an old-master portrait. Preserve the pet's exact identity: face shape, eye colour, nose, ears, fur markings, fur colour and expression. Warm, deep, dark background with soft chiaroscuro light and subtle glazing. The pet is centred and regal, with natural fur texture and painterly brushwork. Portrait orientation 3:4. No text, no border, no frame, no watermark.",
+      "Create a classical oil-painting style portrait of the pet in the uploaded photo. Preserve the pet's exact identity: face shape, eye colour, nose, ears, fur markings, fur colour and expression. Warm, deep, dark background with soft window light and natural fur colours. The pet is centred, with natural fur texture and painterly brushwork. Portrait orientation 3:4. No text, no border, no frame, no watermark.",
   },
   scandinavian: {
     swatch: { from: "#F2EFE9", to: "#D9CBB5", accent: "#8D6F52" },

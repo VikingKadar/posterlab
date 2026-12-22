@@ -1,27 +1,14 @@
 import type { Metadata, Viewport } from "next";
-import { Instrument_Serif, Inter } from "next/font/google";
 import { Analytics } from "@/components/analytics";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { TestBanner } from "@/components/test-banner";
-import { copy } from "@/lib/copy";
 import { allowIndexing, integrationStatus } from "@/lib/env";
+import { instrumentSans, newsreader } from "@/lib/fonts";
+import { copy } from "@/lib/copy";
 import "./globals.css";
 
 export const dynamic = "force-dynamic";
-
-const display = Instrument_Serif({
-  subsets: ["latin"],
-  weight: "400",
-  variable: "--font-display",
-  display: "swap",
-});
-
-const sans = Inter({
-  subsets: ["latin"],
-  variable: "--font-sans",
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   title: {
@@ -40,12 +27,15 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" data-scroll-behavior="smooth">
-      <body className={`${display.variable} ${sans.variable}`}>
-        <a className="skip" href="#content">
+    <html lang="en-US" className={`${newsreader.variable} ${instrumentSans.variable}`}>
+      <body className="min-h-svh bg-paper font-sans text-body text-ink antialiased">
+        <a className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:bg-ink focus:px-4 focus:py-2 focus:text-paper" href="#content">
           Skip to content
         </a>
-        <Analytics metaPixelId={process.env.NEXT_PUBLIC_META_PIXEL_ID ?? ""} />
+        <Analytics
+          metaPixelId={process.env.NEXT_PUBLIC_META_PIXEL_ID ?? ""}
+          posthogKey={process.env.NEXT_PUBLIC_POSTHOG_KEY ?? process.env.POSTHOG_API_KEY ?? ""}
+        />
         <TestBanner status={integrationStatus()} />
         <SiteHeader />
         <div id="content">{children}</div>

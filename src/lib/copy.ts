@@ -1,7 +1,7 @@
-import siteCopy from "@/content/site-copy.en-US.json";
+import siteCopy from "../../content/site-copy.json";
 import { MAX_UPLOAD_MB } from "@/lib/uploads";
 
-/** Approved US-English copy from Claude (docs/copy/posterlab-site-copy.en-US.json). */
+/** Approved US-English copy from content/site-copy.json (v2.4). */
 export const copy = siteCopy;
 
 export function fillCopy(template: string, values: Record<string, string | number>): string {

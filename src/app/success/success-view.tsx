@@ -16,9 +16,7 @@ export function SuccessView({ sessionId }: { sessionId: string }) {
     let stopped = false;
     async function load() {
       try {
-        const response = await fetch(`/api/orders?session_id=${encodeURIComponent(sessionId)}`, {
-          cache: "no-store",
-        });
+        const response = await fetch(`/api/orders?session_id=${encodeURIComponent(sessionId)}`, { cache: "no-store" });
         if (stopped) return;
         if (response.status === 404) {
           setMissing(true);
@@ -46,99 +44,66 @@ export function SuccessView({ sessionId }: { sessionId: string }) {
   const isMock = order?.checkoutMode === "mock";
 
   return (
-    <div className="success-page">
-      <div className="success-head">
-        <p className="eyebrow">{paid ? "Order confirmed" : "Order"}</p>
-        <h1>{paid ? "Order confirmed. It's being made." : "Confirming your order…"}</h1>
-        {!sessionId ? <p className="lede">This page needs a checkout session.</p> : null}
-        {missing && !order ? (
-          <p className="lede">
-            This checkout is not on file yet. If you paid with Stripe, the webhook confirms the payment first.
-          </p>
-        ) : null}
-        {order && paid ? (
-          <p className="lede">
-            {isMock
-              ? "No card was charged. This was a local test checkout and the printer order is a mock."
-              : "Your portrait is in production. Printed & framed in the USA."}
-          </p>
-        ) : null}
-      </div>
+    <div className="mx-auto max-w-3xl px-5 py-10">
+      <h1 className="font-serif text-h1 text-balance">{paid ? "Order confirmed. It's being made." : "Confirming your order…"}</h1>
+      {!sessionId ? <p className="mt-2 text-umber">This page needs a checkout session.</p> : null}
+      {missing && !order ? (
+        <p className="mt-2 text-umber">
+          This checkout is not on file yet. If you paid with Stripe, the webhook confirms the payment first.
+        </p>
+      ) : null}
+      {order && paid ? (
+        <p className="mt-2 text-umber">
+          {isMock
+            ? "No card was charged. This was a local test checkout and the printer order is a mock."
+            : "Your portrait is in production. Printed & framed in the USA."}
+        </p>
+      ) : null}
 
       {order && paid ? (
-        <div className="success-grid">
-          <section className="success-card">
-            <p className="step-kicker">Your order</p>
-            <h2>{order.styleName}</h2>
-            <dl className="success-details">
-              <div>
-                <dt>Portrait</dt>
-                <dd>
-                  {order.orderSelection?.pack === "two_pack"
-                    ? "2-Pack · Two 12×16\" framed portraits"
-                    : "12×16\" framed portrait"}
-                </dd>
+        <div className="mt-6 grid gap-4 md:grid-cols-2">
+          <section className="rounded-ui border border-rule bg-white p-5">
+            <h2 className="font-serif text-[24px]">{order.styleName}</h2>
+            <dl className="mt-3 border-t border-rule">
+              <div className="flex justify-between gap-4 border-b border-rule py-2 text-small">
+                <dt className="text-umber">Portrait</dt>
+                <dd>{order.orderSelection?.pack === "two_pack" ? '2-Pack · Two 12×16" framed portraits' : '12×16" framed portrait'}</dd>
               </div>
-              <div>
-                <dt>Frame</dt>
+              <div className="flex justify-between gap-4 border-b border-rule py-2 text-small">
+                <dt className="text-umber">Frame</dt>
                 <dd>{frameName}</dd>
               </div>
-              <div>
-                <dt>Digital file</dt>
+              <div className="flex justify-between gap-4 border-b border-rule py-2 text-small">
+                <dt className="text-umber">Digital file</dt>
                 <dd>{order.orderSelection?.digitalBump ? "Included" : "Not included"}</dd>
               </div>
-              <div>
-                <dt>Total</dt>
+              <div className="flex justify-between gap-4 border-b border-rule py-2 text-small">
+                <dt className="text-umber">Total</dt>
                 <dd>{quote ? formatUsd(quote.amountCents) : "—"}</dd>
               </div>
-              <div>
-                <dt>Order</dt>
+              <div className="flex justify-between gap-4 border-b border-rule py-2 text-small">
+                <dt className="text-umber">Order</dt>
                 <dd>pl{order.id}</dd>
-              </div>
-              <div>
-                <dt>Status</dt>
-                <dd>
-                  {order.fulfillmentStatus === "failed"
-                    ? "Needs attention"
-                    : order.fulfillmentStatus === "ordered"
-                      ? order.artelo?.isTestOrder
-                        ? "Test order ready"
-                        : "Sent to print"
-                      : "Preparing your order"}
-                </dd>
               </div>
             </dl>
             {order.fulfillmentStatus === "failed" ? (
-              <p className="form-error" role="alert">
+              <p className="mt-3 rounded-ui bg-white p-3 text-error" role="alert">
                 {order.fulfillmentError || "We could not finish preparing the order yet."}
               </p>
             ) : null}
-            {order.artelo ? (
-              <p className="fine-print">
-                Printer reference {order.artelo.id} · {order.artelo.mode} · {order.artelo.status}
-                {order.artelo.isTestOrder ? " · test order, not produced or shipped" : ""}
-              </p>
-            ) : (
-              <p className="fine-print">
-                {order.fulfillmentStatus === "failed"
-                  ? "We have your payment. Please check back shortly or contact support."
-                  : "Finalising the print master and printer order…"}
-              </p>
-            )}
-            <p className="fine-print">
+            <p className="mt-3 text-small text-umber">
               {order.checkoutSessionId ? `Checkout ref ${order.checkoutSessionId}` : ""}
             </p>
           </section>
 
-          <section className="success-reveal">
-            <p className="step-kicker">Included with every order</p>
-            <h2>Your Gift Reveal is ready</h2>
-            <p>
+          <section className="rounded-ui bg-burgundy p-5 text-paper">
+            <h2 className="font-serif text-[24px]">Your Gift Reveal is ready</h2>
+            <p className="mt-2 text-small opacity-80">
               Print it, fold it, put it in an envelope. It&apos;s how they find out — even before the box shows up.
             </p>
             {order.giftRevealReady ? (
               <a
-                className="button button-lg"
+                className="mt-4 inline-flex min-h-12 items-center rounded-ui bg-white px-5 font-semibold text-ink"
                 href={`/api/orders/gift-reveal?session_id=${encodeURIComponent(sessionId)}`}
                 target="_blank"
                 rel="noreferrer"
@@ -146,33 +111,28 @@ export function SuccessView({ sessionId }: { sessionId: string }) {
                 Download Gift Reveal (PDF)
               </a>
             ) : (
-              <p className="fine-print">Preparing your printable Gift Reveal…</p>
+              <p className="mt-4 text-small opacity-80">Preparing your printable Gift Reveal…</p>
             )}
             {order.orderSelection?.digitalBump ? (
               order.digitalFileReady ? (
-                <a
-                  className="button-secondary"
-                  href={`/api/orders/digital?session_id=${encodeURIComponent(sessionId)}`}
-                >
+                <a className="mt-2 inline-flex min-h-12 items-center rounded-ui border border-white px-5 font-semibold text-white" href={`/api/orders/digital?session_id=${encodeURIComponent(sessionId)}`}>
                   Download Your Digital File
                 </a>
               ) : (
-                <p className="fine-print">Preparing your high-resolution digital file…</p>
+                <p className="mt-2 text-small opacity-80">Preparing your high-resolution digital file…</p>
               )
             ) : null}
-            <p className="fine-print">
-              {copy.loading.quality_facts[3]} We keep your photo for 30 days after delivery, then delete it.
+            <p className="mt-4 text-small opacity-70">
+              {copy.quality.facts[3]} We keep your photo for 30 days after delivery, then delete it.
             </p>
           </section>
         </div>
       ) : null}
 
-      {order && !paid ? (
-        <p className="lede">We&apos;re confirming your payment with Stripe. This page updates automatically.</p>
-      ) : null}
+      {order && !paid ? <p className="mt-4 text-umber">We&apos;re confirming your payment with Stripe. This page updates automatically.</p> : null}
 
-      <div className="actions success-actions">
-        <Link className="button-secondary" href="/">
+      <div className="mt-8">
+        <Link className="inline-flex min-h-11 items-center rounded-ui border border-ink px-4 font-medium text-ink" href="/">
           Back to Posterlab
         </Link>
       </div>

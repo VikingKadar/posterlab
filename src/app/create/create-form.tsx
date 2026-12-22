@@ -54,7 +54,6 @@ export function CreateForm({
     document.body.appendChild(script);
   }, [turnstileSiteKey]);
 
-  // Ad landing URLs pre-select the style, emit style_selected(preselected:true) and move to upload.
   useEffect(() => {
     if (!initialStyleId || preselectedTracked.current) return;
     preselectedTracked.current = true;
@@ -82,7 +81,7 @@ export function CreateForm({
     setError(null);
     if (!candidate) return;
     if (!ACCEPTED_MIME.test(candidate.type) && !ACCEPTED_EXTENSION.test(candidate.name)) {
-      setError(fillCopy(copy.upload.formats, { MAX_UPLOAD_MB: maxUploadMb }));
+      setError(fillCopy(copy.create.upload.formats, { MAX_UPLOAD_MB: maxUploadMb }));
       setFile(null);
       return;
     }
@@ -110,7 +109,7 @@ export function CreateForm({
       return;
     }
     if (!file) {
-      setError(copy.upload.dropzone);
+      setError(copy.create.upload.dropzone);
       return;
     }
     const data = new FormData(form);
@@ -141,25 +140,24 @@ export function CreateForm({
     }
   }
 
-  const selected = styles.find((style) => style.id === styleId);
   const noPreviewsLeft = previewsLeft <= 0;
 
   return (
-    <form className="funnel-form" onSubmit={onSubmit}>
-      <section className="funnel-step" aria-labelledby="style-heading">
-        <div className="step-kicker">
-          <span>Step 1</span> · Choose a style
-        </div>
-        <h2 id="style-heading">{copy.styles.section_title}</h2>
-        <p className="lede">{copy.styles.section_subtitle}</p>
-        <fieldset className="style-picker">
+    <form className="space-y-7" onSubmit={onSubmit}>
+      <section aria-labelledby="style-heading">
+        <h2 id="style-heading" className="font-serif text-h2">
+          {copy.create.style_step_title}
+        </h2>
+        <fieldset className="mt-4 grid gap-3 sm:grid-cols-3">
           <legend className="sr-only">Choose a style</legend>
-          {styles.map((style, index) => {
+          {styles.map((style) => {
             const selectedCard = style.id === styleId;
             return (
               <label
                 key={style.id}
-                className={`style-card style-card--${style.id}${selectedCard ? " is-selected" : ""}`}
+                className={`cursor-pointer border bg-white p-4 transition-colors has-checked:border-ink has-checked:ring-1 has-checked:ring-ink ${
+                  selectedCard ? "border-ink ring-1 ring-ink" : "border-rule hover:border-ink"
+                }`}
               >
                 <input
                   type="radio"
@@ -167,48 +165,37 @@ export function CreateForm({
                   value={style.id}
                   checked={selectedCard}
                   onChange={() => chooseStyle(style.id)}
+                  className="sr-only"
                 />
                 <div
-                  className="style-art"
-                  style={{
-                    ["--swatch-from" as string]: style.swatch.from,
-                    ["--swatch-to" as string]: style.swatch.to,
-                    ["--swatch-accent" as string]: style.swatch.accent,
-                  }}
+                  className="mb-3 h-16"
                   aria-hidden="true"
-                >
-                  <span>{String(index + 1).padStart(2, "0")}</span>
-                </div>
-                <div className="style-card-body">
-                  <h3>{style.name}</h3>
-                  <p className="style-tagline">{style.tagline}</p>
-                  <p>{style.description}</p>
-                </div>
-                <span className="select-pill" aria-hidden="true">
-                  {selectedCard ? "Selected" : "Choose"}
-                </span>
+                  style={{ background: `linear-gradient(140deg, ${style.swatch.from}, ${style.swatch.to})` }}
+                />
+                <span className="block font-semibold">{style.name}</span>
+                <span className="mt-1 block text-small text-umber">{style.tagline}</span>
               </label>
             );
           })}
         </fieldset>
       </section>
 
-      <section className="funnel-step upload-step" id="upload" aria-labelledby="upload-heading">
-        <div className="step-kicker">
-          <span>Step 2</span> · Upload a photo
-        </div>
-        <div className="offer-bar">
-          <strong>$99 · Free US Shipping · Printed &amp; Framed in the USA</strong>
-          <span>{fillCopy(copy.upload.previews_left, { PREVIEWS_LEFT: previewsLeft })}</span>
-        </div>
-        <h2 id="upload-heading">{copy.upload.title}</h2>
+      <section id="upload" aria-labelledby="upload-heading" className="scroll-mt-16">
+        <p className="text-small text-umber">
+          {fillCopy(copy.create.upload.previews_left, { PREVIEWS_LEFT: previewsLeft })}
+        </p>
+        <h2 id="upload-heading" className="mt-2 font-serif text-h2">
+          {copy.create.upload.title}
+        </h2>
 
         {budgetBlocked ? (
           <DemandFallback source="preview_create" />
         ) : (
           <>
             <div
-              className={`dropzone${dragging ? " is-dragging" : ""}${file ? " has-file" : ""}`}
+              className={`mt-4 flex cursor-pointer flex-col items-center gap-1 rounded-ui border border-dashed bg-white px-5 py-7 text-center ${
+                dragging ? "border-burgundy" : file ? "border-ink" : "border-ink/30"
+              }`}
               onClick={() => inputRef.current?.click()}
               onDragOver={(event) => {
                 event.preventDefault();
@@ -217,34 +204,23 @@ export function CreateForm({
               onDragLeave={() => setDragging(false)}
               onDrop={onDrop}
             >
-              <div className="dropzone-icon" aria-hidden="true">
-                <svg viewBox="0 0 48 48" width="44" height="44" fill="none">
-                  <rect x="6" y="10" width="36" height="28" rx="4" stroke="currentColor" strokeWidth="2" />
-                  <circle cx="18" cy="21" r="3" stroke="currentColor" strokeWidth="2" />
-                  <path d="M10 34l10-9 7 6 5-4 8 7" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
-                </svg>
-              </div>
-              <p className="dropzone-title">{file ? file.name : copy.upload.dropzone}</p>
-              <p className="dropzone-formats">
-                {fillCopy(copy.upload.formats, { MAX_UPLOAD_MB: maxUploadMb })}
-              </p>
+              <p className="font-semibold">{file ? file.name : copy.create.upload.dropzone}</p>
+              <p className="text-small text-umber">{fillCopy(copy.create.upload.formats, { MAX_UPLOAD_MB: maxUploadMb })}</p>
               <button
-                className="button button-secondary"
+                className="mt-2 inline-flex min-h-11 items-center rounded-ui border border-ink px-4 font-medium text-ink"
                 type="button"
                 onClick={(event) => {
                   event.stopPropagation();
                   inputRef.current?.click();
                 }}
               >
-                {file ? "Choose another photo" : copy.upload.button}
+                {file ? "Choose another photo" : copy.create.upload.button}
               </button>
               <input
                 ref={inputRef}
-                className="file-input"
+                className="sr-only"
                 type="file"
                 name="photo"
-                aria-hidden="true"
-                tabIndex={-1}
                 accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
                 onClick={(event) => {
                   event.stopPropagation();
@@ -254,74 +230,59 @@ export function CreateForm({
               />
             </div>
 
-            <div className="photo-guide">
-              <article className="guide-card guide-card--good">
-                <div className="guide-icon" aria-hidden="true">
-                  <span>✓</span>
-                </div>
-                <div>
-                  <h3>{copy.upload.best_results_title}</h3>
-                  <ul>
-                    {copy.upload.best_results.map((item) => (
-                      <li key={item}>{item}</li>
-                    ))}
-                  </ul>
-                </div>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <article className="rounded-ui border border-rule bg-white p-4">
+                <h3 className="font-semibold">{copy.create.upload.best_results_title}</h3>
+                <ul className="mt-2 list-disc pl-5 text-small text-umber">
+                  {copy.create.upload.best_results.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
               </article>
-              <article className="guide-card guide-card--avoid">
-                <div className="guide-icon" aria-hidden="true">
-                  <span>×</span>
-                </div>
-                <div>
-                  <h3>{copy.upload.avoid_title}</h3>
-                  <ul>
-                    {copy.upload.avoid.map((item) => (
-                      <li key={item}>{item}</li>
-                    ))}
-                  </ul>
-                </div>
+              <article className="rounded-ui border border-rule bg-white p-4">
+                <h3 className="font-semibold">{copy.create.upload.avoid_title}</h3>
+                <ul className="mt-2 list-disc pl-5 text-small text-umber">
+                  {copy.create.upload.avoid.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
               </article>
             </div>
 
-            <p className="privacy-note">{copy.upload.privacy_promise}</p>
-            {selected ? (
-              <p className="selected-summary">
-                {fillCopy(copy.checkout.line_item, { STYLE_NAME: selected.name })}
-              </p>
-            ) : null}
+            <p className="mt-4 text-small text-umber">{copy.create.upload.privacy_promise}</p>
 
             {turnstileSiteKey ? (
-              <div className="turnstile-wrap">
+              <div className="mt-4 min-h-[68px]">
                 <div className="cf-turnstile" data-sitekey={turnstileSiteKey} data-theme="light" />
               </div>
             ) : null}
 
             {error ? (
-              <p className="form-error" role="alert">
+              <p className="mt-4 rounded-ui bg-white p-3 text-error" role="alert">
                 {error}
               </p>
             ) : null}
 
             {noPreviewsLeft ? (
-              <div className="limit-box" role="status">
-                <p>{copy.preview_result.limit_reached}</p>
+              <div className="mt-4 rounded-ui border-l-4 border-burgundy bg-linen p-3" role="status">
+                <p>{copy.create.preview.title}</p>
               </div>
             ) : null}
 
-            <div className="submit-row">
+            <div className="mt-5 flex flex-col gap-2 text-center">
               <button
-                className="button button-lg button-block"
+                className="min-h-14 w-full rounded-ui bg-ink text-[17px] font-semibold text-paper transition-colors hover:bg-ink-hover disabled:opacity-70"
                 type="submit"
                 disabled={submitting || noPreviewsLeft || !styleId || !file}
               >
                 {submitting ? "Starting your preview…" : copy.hero.cta_primary}
               </button>
-              <p className="microcopy">{copy.hero.cta_microcopy}</p>
+              <p className="text-small text-umber">{copy.hero.cta_microcopy}</p>
             </div>
           </>
         )}
         {budgetBlocked && error ? (
-          <p className="form-error" role="alert">
+          <p className="mt-4 rounded-ui bg-white p-3 text-error" role="alert">
             {error}
           </p>
         ) : null}

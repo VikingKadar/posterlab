@@ -28,35 +28,22 @@ export default async function CreatePage({
   }
 
   return (
-    <main className="page funnel-page">
-      <div className="wrap funnel-head">
-        <p className="eyebrow">Valentine&apos;s Day Gift · Printed &amp; Framed in the USA</p>
-        <div className="funnel-head-row">
-          <div>
-            <h1>{copy.hero.cta_primary}</h1>
-            <p className="lede">{copy.upload.title}</p>
-          </div>
-          <div className="funnel-price">
-            <strong>{copy.hero.price_anchor}</strong>
-            <span>{copy.hero.cta_microcopy}</span>
-          </div>
-        </div>
-        <ol className="flow-steps" aria-label="Four steps">
-          <li className={initialStyleId ? "is-complete" : "is-current"}>1 · Style</li>
-          <li className={initialStyleId ? "is-current" : ""}>2 · Photo</li>
-          <li>3 · Preview</li>
-          <li>4 · Checkout</li>
-        </ol>
+    <main className="mx-auto max-w-2xl px-5 py-10">
+      <div className="mb-8">
+        <h1 className="font-serif text-h1 text-balance lg:text-h1-lg">{copy.hero.cta_primary}</h1>
+        <p className="mt-2 text-umber">{copy.create.upload.title}</p>
+        <p className="mt-3 flex items-baseline gap-2">
+          <span className="font-serif text-price font-medium tabular-nums">$99</span>
+          <span className="text-small text-umber">{copy.hero.price_anchor.replace("$99 framed, ", "")}</span>
+        </p>
       </div>
-      <div className="wrap">
-        <CreateForm
-          styles={styles}
-          initialStyleId={initialStyleId}
-          previewsLeft={previewsLeft}
-          turnstileSiteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? ""}
-          maxUploadMb={MAX_UPLOAD_MB}
-        />
-      </div>
+      <CreateForm
+        styles={styles}
+        initialStyleId={initialStyleId}
+        previewsLeft={previewsLeft}
+        turnstileSiteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? ""}
+        maxUploadMb={MAX_UPLOAD_MB}
+      />
     </main>
   );
 }

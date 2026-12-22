@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { MockCheckout } from "@/app/checkout/mock/mock-checkout";
-import { copy, fillCopy } from "@/lib/copy";
+import { copy } from "@/lib/copy";
 import { isJobId } from "@/lib/ids";
 import { readJob } from "@/lib/jobs";
 import { formatUsd, getFrame } from "@/lib/product";
@@ -10,11 +10,7 @@ import { getStyle } from "@/lib/styles";
 export const metadata: Metadata = { title: "Your order" };
 export const dynamic = "force-dynamic";
 
-export default async function MockCheckoutPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ preview?: string }>;
-}) {
+export default async function MockCheckoutPage({ searchParams }: { searchParams: Promise<{ preview?: string }> }) {
   const { preview } = await searchParams;
   if (!preview || !isJobId(preview)) notFound();
   const job = await readJob(preview);
@@ -23,37 +19,22 @@ export default async function MockCheckoutPage({
   const selection = job.checkout.selection;
   const frame = getFrame(selection.frame);
   return (
-    <main className="page checkout-page">
-      <div className="wrap checkout-grid">
-        <div>
-          <p className="eyebrow">Test mode · No card charged</p>
-          <h1>{copy.checkout.title}</h1>
-          <p className="lede">
-            {fillCopy(copy.checkout.line_item, { STYLE_NAME: style?.name ?? "Portrait" })}
-          </p>
-          <div className="checkout-order-card">
-            <p>
-              <strong>{copy.checkout.title}</strong>
-            </p>
-            <p>
-              {selection.pack === "two_pack" ? copy.checkout.bumps.two_pack.title : style?.name} · {frame.name}
-            </p>
-            {selection.digitalBump ? <p>{copy.checkout.bumps.digital_file.title}</p> : null}
-            <hr />
-            <p>
-              <strong>{fillCopy(copy.checkout.pay_button, { TOTAL: formatUsd(job.checkout.amountCents) })}</strong>
-            </p>
-            <p>
-              {copy.checkout.shipping_label}: {copy.checkout.shipping_value}
-            </p>
-            <p>{copy.checkout.ship_to_note}</p>
-          </div>
-        </div>
-        <MockCheckout
-          previewId={preview}
-          amountCents={job.checkout.amountCents}
-          payLabel={fillCopy(copy.checkout.pay_button, { TOTAL: formatUsd(job.checkout.amountCents) })}
-        />
+    <main className="mx-auto max-w-3xl px-5 py-10">
+      <h1 className="font-serif text-h1 text-balance">{copy.create.checkout.title}</h1>
+      <p className="mt-2 text-umber">
+        {selection.pack === "two_pack" ? copy.create.checkout.options.two_pack.title : style?.name} · {frame.name}
+        {selection.digitalBump ? ` · ${copy.create.checkout.bump_digital.label}` : ""}
+      </p>
+      <div className="mt-5 rounded-ui border border-rule bg-white p-4">
+        <p className="font-semibold">{copy.create.checkout.title}</p>
+        <p className="mt-1 text-small text-umber">
+          {copy.create.checkout.summary.shipping_label}: {copy.create.checkout.summary.shipping_value}
+        </p>
+        <p className="text-small text-umber">{copy.create.checkout.ship_to_note}</p>
+        <p className="mt-3 font-serif text-price tabular-nums">{formatUsd(job.checkout.amountCents)}</p>
+      </div>
+      <div className="mt-6">
+        <MockCheckout previewId={preview} amountCents={job.checkout.amountCents} />
       </div>
     </main>
   );
