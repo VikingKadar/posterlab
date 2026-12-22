@@ -31,7 +31,10 @@ export async function POST(request: Request) {
       if (fresh.cancelledAt) return { refundId: fresh.refundId ?? null };
 
       let refundId: string;
-      if (process.env.STRIPE_SECRET_KEY && fresh.paymentIntentId) {
+      if (process.env.STRIPE_SECRET_KEY && fresh.checkout?.mode === "stripe") {
+        if (!fresh.paymentIntentId) {
+          throw new AppError("Missing Stripe payment intent for refund.", 500);
+        }
         const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
         const refund = await stripe.refunds.create(
           { payment_intent: fresh.paymentIntentId },

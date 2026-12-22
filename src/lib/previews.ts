@@ -90,6 +90,7 @@ export async function startPreview(input: {
       if (result === "NETWORK") throw new AppError("Too many previews from this network today.", 429, "PREVIEW_NETWORK_LIMIT");
       if (result === "BUDGET") throw new AppError("High demand right now, leave your email.", 503, "AI_BUDGET_EXCEEDED");
       previewNum = await redis.incr(`preview:session:${input.sessionId}`);
+      await redis.expire(`preview:session:${input.sessionId}`, 86_400);
     } else {
       if (budgetCost > 0) {
         await reserveAiBudget(store, budgetCost, aiDailyBudgetUsd(), now);
@@ -234,8 +235,8 @@ export async function processPreview(id: string): Promise<void> {
       if (fresh.clientIp) {
         const redis = getRedis();
         if (redis) {
-          await refundPreview(redis, { sessionId: fresh.sessionId, ip: fresh.clientIp, costMicroUsd: Math.round(aiPreviewCostUsd() * 1_000_000) }, id).catch(() => undefined);
-          await redis.decr(`preview:session:${fresh.sessionId}`).catch(() => undefined);
+          const refunded = await refundPreview(redis, { sessionId: fresh.sessionId, ip: fresh.clientIp, costMicroUsd: Math.round(aiPreviewCostUsd() * 1_000_000) }, id).catch(() => false);
+          if (refunded) await redis.decr(`preview:session:${fresh.sessionId}`).catch(() => undefined);
         } else {
           await refundPreviewAttempt(getRateLimitStore(), {
             sessionId: fresh.sessionId,

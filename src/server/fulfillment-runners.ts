@@ -2,7 +2,7 @@ import { buildArteloCreateOrder, createArteloOrder, type ArteloOrderResult } fro
 import { sendOrderTracking } from "@/lib/fulfillment";
 import { buildGiftRevealPdf } from "@/lib/gift-reveal";
 import { posterlabOrderId } from "@/lib/ids";
-import { readJob, writeJob } from "@/lib/jobs";
+import { readJob, withJobLock, writeJob } from "@/lib/jobs";
 import { PRODUCT, quoteOrder } from "@/lib/product";
 import { signedPrintUrl } from "@/lib/signed-url";
 import { readDataFile, writeDataFile } from "@/lib/storage";
@@ -66,50 +66,54 @@ export function createFulfillmentRunners(deps: FulfillmentRunnerDeps = {}): Reco
       await write(job);
     },
     artelo: async (order) => {
-      const job = await read(order.previewId);
-      if (!job) throw new Error("JOB_NOT_FOUND");
-      if (job.artelo) return;
-      const style = getStyle(job.styleId);
-      const selection = job.checkout?.selection ?? { frame: "black", pack: "single", digitalBump: false };
-      const quote = quoteOrder(selection, style?.name);
-      const artworkUrl = signedPrintUrl(job.id);
-      const createdAt = job.paidAt ?? new Date().toISOString();
+      await withJobLock(order.previewId, async () => {
+        const job = await read(order.previewId);
+        if (!job) throw new Error("JOB_NOT_FOUND");
+        // Never print a cancelled (or already submitted) order, even if the Redis
+        // cancelledAt flag was not written because cancelPaidOrder hit LOCK_BUSY.
+        if (job.artelo || job.cancelledAt || job.fulfillmentStatus === "cancelled") return;
+        const style = getStyle(job.styleId);
+        const selection = job.checkout?.selection ?? { frame: "black", pack: "single", digitalBump: false };
+        const quote = quoteOrder(selection, style?.name);
+        const artworkUrl = signedPrintUrl(job.id);
+        const createdAt = job.paidAt ?? new Date().toISOString();
 
-      let record: ArteloOrderRecord;
-      if (process.env.ARTELO_API_KEY) {
-        const address: PrintAddress = {
-          name: job.shipping!.name,
-          street1: job.shipping!.street1,
-          street2: job.shipping!.street2,
-          city: job.shipping!.city,
-          state: job.shipping!.state,
-          zipcode: job.shipping!.zipcode,
-          country: "US",
-          email: job.shipping!.email,
-          phone: job.shipping!.phone,
-        };
-        const isTestOrder = process.env.ARTELO_ALLOW_LIVE_ORDERS !== "true";
-        const body = buildArteloOrder({
-          orderId: order.orderId,
-          createdAt,
-          frame: selection.frame === "oak" ? "oak" : "black",
-          quantity: quote.frameCount as 1 | 2,
-          totalUsd: quote.valueDollars,
-          unitPriceUsd: quote.arteloUnitPriceDollars,
-          artworkUrl,
-          address,
-          isTestOrder,
-          paperType: "MattePoster",
-        });
-        const created = await new ArteloClient(process.env.ARTELO_API_KEY).createOnce(body);
-        record = { mode: "api", id: created.id, status: created.status, isTestOrder, orderId: created.orderId ?? order.orderId };
-      } else {
-        const body = buildArteloCreateOrder({ orderId: order.orderId, createdAt, shipping: job.shipping!, artworkUrl, isTestOrder: true, selection, styleName: style?.name });
-        record = await mockArtelo(body);
-      }
-      job.artelo = record;
-      job.fulfillmentStatus = "ordered";
-      await write(job);
+        let record: ArteloOrderRecord;
+        if (process.env.ARTELO_API_KEY) {
+          const address: PrintAddress = {
+            name: job.shipping!.name,
+            street1: job.shipping!.street1,
+            street2: job.shipping!.street2,
+            city: job.shipping!.city,
+            state: job.shipping!.state,
+            zipcode: job.shipping!.zipcode,
+            country: "US",
+            email: job.shipping!.email,
+            phone: job.shipping!.phone,
+          };
+          const isTestOrder = process.env.ARTELO_ALLOW_LIVE_ORDERS !== "true";
+          const body = buildArteloOrder({
+            orderId: order.orderId,
+            createdAt,
+            frame: selection.frame === "oak" ? "oak" : "black",
+            quantity: quote.frameCount as 1 | 2,
+            totalUsd: quote.valueDollars,
+            unitPriceUsd: quote.arteloUnitPriceDollars,
+            artworkUrl,
+            address,
+            isTestOrder,
+            paperType: "MattePoster",
+          });
+          const created = await new ArteloClient(process.env.ARTELO_API_KEY).createOnce(body);
+          record = { mode: "api", id: created.id, status: created.status, isTestOrder, orderId: created.orderId ?? order.orderId };
+        } else {
+          const body = buildArteloCreateOrder({ orderId: order.orderId, createdAt, shipping: job.shipping!, artworkUrl, isTestOrder: true, selection, styleName: style?.name });
+          record = await mockArtelo(body);
+        }
+        job.artelo = record;
+        job.fulfillmentStatus = "ordered";
+        await write(job);
+      });
     },
   };
 }

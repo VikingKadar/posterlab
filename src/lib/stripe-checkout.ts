@@ -338,7 +338,9 @@ export async function persistPaidSessionForDurableQueue(input: {
       return { ok: true, enqueue: false };
     }
     if (job.paidAt && thisPaid) {
-      return { ok: true, enqueue: false };
+      // Same-session Stripe retry after a transient recordPaidOrder/publish failure:
+      // still enqueue (recordPaidOrder NX and QStash deduplicationId are idempotent).
+      return { ok: true, enqueue: true };
     }
 
     job.paidAt = input.paidAt;

@@ -35,7 +35,7 @@ export function SuccessView({ sessionId }: { sessionId: string }) {
 
   useEffect(() => {
     if (!sessionId) return;
-    if (order?.fulfillmentStatus === "ordered" || order?.fulfillmentStatus === "failed") return;
+    if (order?.fulfillmentStatus === "ordered" || order?.fulfillmentStatus === "failed" || order?.fulfillmentStatus === "cancelled") return;
     let stopped = false;
     async function load() {
       try {
