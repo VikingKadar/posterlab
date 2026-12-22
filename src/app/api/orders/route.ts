@@ -12,7 +12,7 @@ export async function GET(request: Request) {
     if (!sessionId || sessionId.length > 200) throw new AppError("Order not found.", 404);
     const job = await findJobByCheckoutSession(sessionId);
     if (!job) throw new AppError("Order not found.", 404);
-    return NextResponse.json(toPublicPreview(job));
+    return NextResponse.json(toPublicPreview(job, sessionId));
   } catch (error) {
     return jsonError(error);
   }

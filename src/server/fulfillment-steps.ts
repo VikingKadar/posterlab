@@ -8,6 +8,8 @@ export type PaidOrder = {
   topazProcessId?: string;
   /** Set when the customer cancels within the 1-hour window, before Artelo submission. */
   cancelledAt?: string;
+  /** Stripe refund id, set once when the cancellation refund succeeds. */
+  refundId?: string;
 };
 export const STEPS = ["purchase_event", "gift_pdf", "upscale", "artelo"] as const;
 export type StepName = (typeof STEPS)[number];
@@ -20,27 +22,54 @@ export async function recordPaidOrder(redis: RedisLike, order: Omit<PaidOrder, "
   return Boolean(await redis.set(key(order.checkoutSessionId), { ...order, steps: {} }, { nx: true }));
 }
 
-/** Cancels a paid order before Artelo submission. Returns false if already submitted or unknown. */
-export async function cancelPaidOrder(redis: RedisLike, checkoutSessionId: string, cancelledAt = new Date().toISOString()): Promise<boolean> {
-  const order = await redis.get<PaidOrder>(key(checkoutSessionId));
-  if (!order) return false;
-  if (order.steps.artelo) return false; // already sent to Artelo, too late to cancel
-  order.cancelledAt = cancelledAt;
-  await redis.set(key(checkoutSessionId), order);
-  return true;
+/**
+ * Cancels a paid order before Artelo submission. Acquires the same cross-instance
+ * lock runFulfillment uses, so it cannot race a checkpoint write. Idempotent: if the
+ * order is already cancelled it returns true without issuing a second refund. Returns
+ * false when the order is unknown or was already submitted to Artelo.
+ */
+export async function cancelPaidOrder(
+  redis: RedisLike,
+  checkoutSessionId: string,
+  refund?: (order: PaidOrder) => Promise<string | undefined>,
+  cancelledAt = new Date().toISOString(),
+): Promise<boolean> {
+  return withRedisLock(redis, key(checkoutSessionId), 30, async () => {
+    const order = await redis.get<PaidOrder>(key(checkoutSessionId));
+    if (!order) return false;
+    if (order.steps.artelo) return false; // already sent to Artelo, too late to cancel
+    if (order.cancelledAt) return true; // already cancelled: never refund twice
+    order.cancelledAt = cancelledAt;
+    if (refund) order.refundId = (await refund(order)) ?? order.refundId;
+    await redis.set(key(checkoutSessionId), order);
+    return true;
+  });
 }
+
+export type FulfillmentPhase = "prepare" | "artelo";
 
 /**
  * Runs the remaining steps in order and checkpoints each one. A failure throws, and QStash calls again later.
  * purchase_event comes first: the sale is a fact even if Topaz or Artelo is down.
+ *
+ * The default runs all four steps. `phase: "prepare"` runs purchase_event → gift_pdf → upscale
+ * (the 1-hour cancellation window then passes), and `phase: "artelo"` re-reads the order under
+ * a fresh lock and only submits to Artelo if the order was not cancelled.
  */
-export async function runFulfillment(redis: RedisLike, checkoutSessionId: string, runners: Record<StepName, StepRunner>): Promise<PaidOrder> {
+export async function runFulfillment(
+  redis: RedisLike,
+  checkoutSessionId: string,
+  runners: Record<StepName, StepRunner>,
+  options: { phase?: FulfillmentPhase } = {},
+): Promise<PaidOrder> {
   return withRedisLock(redis, key(checkoutSessionId), 330, async () => {
     const order = await redis.get<PaidOrder>(key(checkoutSessionId));
     if (!order) throw new Error("ORDER_NOT_FOUND");
+    const steps: readonly StepName[] =
+      options.phase === "prepare" ? ["purchase_event", "gift_pdf", "upscale"] : options.phase === "artelo" ? ["artelo"] : STEPS;
     const persist = async () => { await redis.set(key(checkoutSessionId), order); };
     const errors: string[] = [];
-    for (const step of STEPS) {
+    for (const step of steps) {
       if (order.steps[step]) continue;
       if (step === "artelo" && !order.steps.upscale) continue;
       if (step === "artelo" && order.cancelledAt) continue; // cancelled: never submit to Artelo

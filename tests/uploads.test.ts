@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { convertHeicToJpeg } from "@/lib/heic";
+import { scaleDimensions } from "@/lib/client-resize";
 import { AppError } from "@/lib/errors";
 import { detectImageMime, validateUpload } from "@/lib/uploads";
 
@@ -38,5 +39,11 @@ describe("uploads", () => {
     huge[1] = 0xd8;
     huge[2] = 0xff;
     expect(() => validateUpload(huge)).toThrow(/4 MB/);
+  });
+
+  it("scales dimensions to a 2048px longest edge without enlarging", () => {
+    expect(scaleDimensions(4032, 3024)).toEqual({ width: 2048, height: 1536 });
+    expect(scaleDimensions(3024, 4032)).toEqual({ width: 1536, height: 2048 });
+    expect(scaleDimensions(1200, 900)).toEqual({ width: 1200, height: 900 });
   });
 });

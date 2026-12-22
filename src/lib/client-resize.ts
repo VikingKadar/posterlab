@@ -1,0 +1,49 @@
+/**
+ * Client-side downscale helpers. Kept dependency-free and pure where possible so
+ * the dimension math is unit-testable in Node, while the canvas path is browser-only.
+ */
+
+export const CLIENT_MAX_EDGE = 2048;
+export const CLIENT_JPEG_QUALITY = 0.9;
+
+/** Scales dimensions to fit within maxEdge on the longest side, never enlarging. */
+export function scaleDimensions(width: number, height: number, maxEdge = CLIENT_MAX_EDGE): { width: number; height: number } {
+  const longEdge = Math.max(width, height);
+  if (longEdge <= maxEdge) return { width, height };
+  const scale = maxEdge / longEdge;
+  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+}
+
+function loadImage(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("could not decode image"));
+    img.src = url;
+  });
+}
+
+/**
+ * Resizes a browser-decodable image to at most 2048px on the longest edge and
+ * exports a JPEG at quality 0.90. Returns null if the browser cannot decode the
+ * file (e.g. HEIC on Windows Chrome) or the result is not actually smaller.
+ */
+export async function downscaleImageFile(file: File, maxEdge = CLIENT_MAX_EDGE, quality = CLIENT_JPEG_QUALITY): Promise<Blob | null> {
+  if (typeof window === "undefined" || typeof Image === "undefined" || typeof document === "undefined") return null;
+  try {
+    const url = URL.createObjectURL(file);
+    const img = await loadImage(url);
+    URL.revokeObjectURL(url);
+    const { width, height } = scaleDimensions(img.naturalWidth, img.naturalHeight, maxEdge);
+    if (width === img.naturalWidth && height === img.naturalHeight) return null;
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    ctx.drawImage(img, 0, 0, width, height);
+    return await new Promise<Blob | null>((resolve) => canvas.toBlob((blob) => resolve(blob), "image/jpeg", quality));
+  } catch {
+    return null;
+  }
+}

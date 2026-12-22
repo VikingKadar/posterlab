@@ -5,11 +5,13 @@ import sharp from "sharp";
 import type Stripe from "stripe";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildArteloCreateOrder } from "@/lib/artelo";
-import { findJobByCheckoutSession, readJob, writeJob } from "@/lib/jobs";
+import { fulfillPaidPreview } from "@/lib/fulfillment";
+import { findJobByCheckoutSession, readJob, toPublicPreview, writeJob } from "@/lib/jobs";
 import { processPreview, startPreview } from "@/lib/previews";
 import { MemoryRateLimitStore, setRateLimitStoreForTests } from "@/lib/rate-limit";
-import { onCheckoutCompleted } from "@/lib/stripe-checkout";
+import { createCheckoutForPreview, onCheckoutCompleted } from "@/lib/stripe-checkout";
 import { readDataFile } from "@/lib/storage";
+import type { ShippingAddress } from "@/lib/types";
 
 let dir = "";
 beforeEach(async () => {
@@ -63,6 +65,16 @@ const paid = (id: string, sessionId: string, email = "a@b.co") =>
       shipping_details: { name: "Jane Doe", address: { line1: "100 Main St", city: "Miami", state: "FL", postal_code: "33101", country: "US" } },
     },
   }) as unknown as Stripe.Checkout.Session;
+
+const shipping: ShippingAddress = {
+  name: "Jane Doe",
+  email: "a@b.co",
+  street1: "100 Main St",
+  city: "Miami",
+  state: "FL",
+  zipcode: "33101",
+  country: "US",
+};
 
 describe("PR #3 fixes, proven against the previously failing repro", () => {
   it("A: the stored upload no longer keeps EXIF/GPS", async () => {
@@ -244,6 +256,70 @@ describe("PR #3 fixes, proven against the previously failing repro", () => {
     const id = await ready();
     await withStripe(id, "cs_test_123");
     await onCheckoutCompleted(paid(id, "cs_test_123"));
+    expect(metaCalls).toHaveLength(0);
+    expect((await readJob(id))!.orderTracking?.meta?.status).toBe("skipped");
+  });
+
+  it("H: checkout for an already-paid preview is rejected without clobbering the order", async () => {
+    const id = await ready();
+    await withStripe(id, "cs_1");
+    expect((await onCheckoutCompleted(paid(id, "cs_1"))).ok).toBe(true);
+    await expect(
+      createCheckoutForPreview({ previewId: id, origin: "http://localhost:3000", selection: { frame: "black", pack: "single", digitalBump: false } }),
+    ).rejects.toMatchObject({ status: 409 });
+    const job = (await readJob(id))!;
+    expect(job.paidAt).toBeDefined();
+    expect(job.paidSessions).toHaveLength(1);
+    expect(job.artelo).toBeDefined();
+  });
+
+  it("I: a second paid session records its own paidAt and exposes needsReview", async () => {
+    const id = await ready();
+    await withStripe(id, "cs_1");
+    const t1 = "2026-12-22T10:00:00.000Z";
+    expect(
+      (await fulfillPaidPreview({ previewId: id, stripeSessionId: "cs_1", shipping, checkoutMode: "stripe", paidAt: t1, selection: { frame: "black", pack: "single", digitalBump: false }, amountCents: 9900 })).ok,
+    ).toBe(true);
+    const t2 = "2026-12-22T11:00:00.000Z";
+    expect(
+      (await fulfillPaidPreview({ previewId: id, stripeSessionId: "cs_2", shipping, checkoutMode: "stripe", paidAt: t2, selection: { frame: "black", pack: "single", digitalBump: true }, amountCents: 11400 })).ok,
+    ).toBe(true);
+    const job = (await readJob(id))!;
+    expect(job.paidSessions).toHaveLength(2);
+    expect(job.paidSessions![1]!.paidAt).toBe(t2);
+    expect(job.paidSessions![1]!.selection.digitalBump).toBe(true);
+    const pub = toPublicPreview(job, "cs_2");
+    expect(pub.needsReview).toBe(true);
+    expect(pub.orderSelection?.digitalBump).toBe(true);
+    expect(pub.digitalFileReady).toBe(true);
+  });
+
+  it("J: no_payment_required is rejected", async () => {
+    const id = await ready();
+    await withStripe(id, "cs_1");
+    const noPay = { ...paid(id, "cs_1"), payment_status: "no_payment_required" } as unknown as Stripe.Checkout.Session;
+    const r = await onCheckoutCompleted(noPay);
+    expect(r).toMatchObject({ ok: false, retry: false });
+  });
+
+  it("K: a $0 order skips Meta CAPI without a test event code", async () => {
+    vi.stubEnv("POSTHOG_API_KEY", "phc_test");
+    vi.stubEnv("META_PIXEL_ID", "1");
+    vi.stubEnv("META_CAPI_ACCESS_TOKEN", "t");
+    const metaCalls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (u: string) => {
+        if (String(u).includes("graph.facebook")) metaCalls.push(String(u));
+        return new Response("{}", { status: 200 });
+      }),
+    );
+    const id = await ready();
+    await withStripe(id, "cs_1");
+    const job = (await readJob(id))!;
+    job.checkout!.amountCents = 0;
+    await writeJob(job);
+    await fulfillPaidPreview({ previewId: id, stripeSessionId: "cs_1", shipping, checkoutMode: "stripe", selection: { frame: "black", pack: "single", digitalBump: false }, amountCents: 0 });
     expect(metaCalls).toHaveLength(0);
     expect((await readJob(id))!.orderTracking?.meta?.status).toBe("skipped");
   });

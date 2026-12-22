@@ -55,7 +55,7 @@ async function maybeSendOrderCompleted(job: PreviewJob): Promise<void> {
 
   // Exclude Stripe test orders and $0 orders from live Meta CAPI unless a Test Events code is set.
   const isTestOrder = job.checkout.sessionId.startsWith("cs_test_");
-  const isZeroOrder = quote.amountCents <= 0;
+  const isZeroOrder = (job.checkout.amountCents ?? quote.amountCents) <= 0;
   const skipMeta = (isTestOrder || isZeroOrder) && !process.env.META_CAPI_TEST_EVENT_CODE;
 
   let meta = job.orderTracking?.meta?.status ?? "skipped";
@@ -108,7 +108,7 @@ export async function fulfillPaidPreview(input: {
     const paidSelection = input.selection ?? parseOrderSelection(job.checkout?.selection ?? {});
     const paidAmountCents = input.amountCents ?? quoteOrder(paidSelection, style.name).amountCents;
     const nowIso = new Date().toISOString();
-    const paidAt = job.paidAt ?? input.paidAt ?? nowIso;
+    const sessionPaidAt = input.paidAt ?? nowIso;
     const paidSessions = job.paidSessions ?? [];
     const thisPaid = paidSessions.find((paid) => paid.sessionId === input.stripeSessionId);
 
@@ -117,7 +117,7 @@ export async function fulfillPaidPreview(input: {
     if (job.paidAt && !thisPaid) {
       job.paidSessions = [
         ...paidSessions,
-        { sessionId: input.stripeSessionId, selection: paidSelection, amountCents: paidAmountCents, paidAt, needsReview: true },
+        { sessionId: input.stripeSessionId, selection: paidSelection, amountCents: paidAmountCents, paidAt: sessionPaidAt, needsReview: true },
       ];
       job.needsReview = true;
       job.updatedAt = nowIso;
@@ -143,9 +143,9 @@ export async function fulfillPaidPreview(input: {
     // Case C: first payment, or resuming an incomplete paid fulfilment.
     const isFirstPayment = !job.paidAt;
     if (isFirstPayment) {
-      job.paidAt = paidAt;
+      job.paidAt = sessionPaidAt;
       job.shipping = input.shipping;
-      job.paidSessions = [{ sessionId: input.stripeSessionId, selection: paidSelection, amountCents: paidAmountCents, paidAt }];
+      job.paidSessions = [{ sessionId: input.stripeSessionId, selection: paidSelection, amountCents: paidAmountCents, paidAt: sessionPaidAt }];
       job.checkout = {
         mode: input.checkoutMode,
         sessionId: input.stripeSessionId,
@@ -208,7 +208,7 @@ export async function fulfillPaidPreview(input: {
       const artworkUrl = signedPrintUrl(job.id);
       const body = buildArteloCreateOrder({
         orderId,
-        createdAt: paidAt,
+        createdAt: job.paidAt ?? sessionPaidAt,
         shipping: input.shipping,
         artworkUrl,
         isTestOrder: true,
@@ -219,7 +219,7 @@ export async function fulfillPaidPreview(input: {
       job.artelo = artelo;
       job.fulfillmentStatus = "ordered";
       job.fulfillmentError = undefined;
-      job.paidAt = job.paidAt ?? paidAt;
+      job.paidAt = job.paidAt ?? sessionPaidAt;
       job.updatedAt = new Date().toISOString();
       await writeJob(job);
 

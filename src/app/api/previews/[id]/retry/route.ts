@@ -11,9 +11,7 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
   try {
     const { id } = await context.params;
     await retryPreview(id);
-    after(() => {
-      void processPreview(id);
-    });
+    after(() => processPreview(id));
     return NextResponse.json({ id, status: "queued" });
   } catch (error) {
     return jsonError(error);

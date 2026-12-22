@@ -4,7 +4,7 @@ import { unpurchasedDeleteAfter, purchasedDeleteAfter } from "@/lib/env";
 import { getStyle, isStyleId } from "@/lib/styles";
 import { dataDir, deleteDataFile, resolveDataPath } from "@/lib/storage";
 import { PRODUCT } from "@/lib/product";
-import type { PreviewJob, PublicPreview } from "@/lib/types";
+import type { PaidSession, PreviewJob, PublicPreview } from "@/lib/types";
 import { isJobId } from "@/lib/ids";
 
 const locks = new Map<string, Promise<unknown>>();
@@ -110,9 +110,17 @@ export function previewsLeftFor(sessionId: string, used: number): number {
   return Math.max(0, PRODUCT.previewsPerVisitor - Math.min(used, PRODUCT.previewsPerVisitor));
 }
 
-export function toPublicPreview(job: PreviewJob): PublicPreview {
+export function paidSessionFor(job: PreviewJob, sessionId: string): PaidSession | undefined {
+  return job.paidSessions?.find((paid) => paid.sessionId === sessionId);
+}
+
+export function toPublicPreview(job: PreviewJob, sessionId?: string): PublicPreview {
   const style = isStyleId(job.styleId) ? getStyle(job.styleId) : undefined;
   const paid = Boolean(job.paidAt);
+  const session = sessionId ? paidSessionFor(job, sessionId) : undefined;
+  const selection = session?.selection ?? job.checkout?.selection ?? null;
+  const digitalBump = selection?.digitalBump ?? false;
+  const needsReview = session?.needsReview ?? Boolean(job.needsReview);
   const deleteAfter = paid
     ? job.deliveredAt
       ? purchasedDeleteAfter(new Date(job.deliveredAt)).toISOString()
@@ -140,13 +148,14 @@ export function toPublicPreview(job: PreviewJob): PublicPreview {
         }
       : null,
     checkoutMode: job.checkout?.mode ?? null,
-    checkoutSessionId: job.checkout?.sessionId ?? null,
+    checkoutSessionId: session?.sessionId ?? job.checkout?.sessionId ?? null,
     previewNum: job.previewNum ?? null,
     previewsLeft: Math.max(0, PRODUCT.previewsPerVisitor - (job.previewNum ?? 1)),
     loadTimeMs: job.loadTimeMs ?? null,
     giftRevealReady: Boolean(job.giftReveal),
-    digitalFileReady: Boolean(paid && job.checkout?.selection.digitalBump && job.print),
-    orderSelection: job.checkout?.selection ?? null,
+    digitalFileReady: Boolean(paid && digitalBump && job.print),
+    orderSelection: selection,
+    needsReview,
   };
 }
 

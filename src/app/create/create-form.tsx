@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { copy, fillCopy } from "@/lib/copy";
+import { downscaleImageFile } from "@/lib/client-resize";
 import type { StyleId, PublicStyle } from "@/lib/styles";
 import { trackBrowserEvent, getVisitorId } from "@/lib/tracking-client";
 import { DemandFallback } from "@/components/demand-fallback";
@@ -77,7 +78,7 @@ export function CreateForm({
     trackBrowserEvent("photo_upload_started", { source });
   }
 
-  function acceptFile(candidate: File | undefined) {
+  async function acceptFile(candidate: File | undefined) {
     setError(null);
     if (!candidate) return;
     if (!ACCEPTED_MIME.test(candidate.type) && !ACCEPTED_EXTENSION.test(candidate.name)) {
@@ -86,6 +87,13 @@ export function CreateForm({
       return;
     }
     if (candidate.size > maxUploadMb * 1024 * 1024) {
+      // Try a client-side downscale for browser-decodable images before rejecting.
+      const resized = await downscaleImageFile(candidate);
+      if (resized && resized.size <= maxUploadMb * 1024 * 1024) {
+        const name = candidate.name.replace(/\.[^.]+$/, "") + ".jpg";
+        setFile(new File([resized], name, { type: "image/jpeg" }));
+        return;
+      }
       setError(`Photos need to be ${maxUploadMb} MB or smaller.`);
       setFile(null);
       return;
@@ -97,7 +105,7 @@ export function CreateForm({
     event.preventDefault();
     setDragging(false);
     notePhotoStarted("drop");
-    acceptFile(event.dataTransfer.files?.[0]);
+    void acceptFile(event.dataTransfer.files?.[0]);
   }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -226,7 +234,7 @@ export function CreateForm({
                   event.stopPropagation();
                   notePhotoStarted("picker");
                 }}
-                onChange={(event) => acceptFile(event.target.files?.[0])}
+                onChange={(event) => void acceptFile(event.target.files?.[0])}
               />
             </div>
 

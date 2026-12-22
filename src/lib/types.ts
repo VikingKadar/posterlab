@@ -137,6 +137,7 @@ export type PublicPreview = {
   giftRevealReady: boolean;
   digitalFileReady: boolean;
   orderSelection: OrderSelection | null;
+  needsReview: boolean;
 };
 
 export type IntegrationStatus = {

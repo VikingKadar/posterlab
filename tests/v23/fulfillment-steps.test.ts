@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { POST as alertPost } from "@/app/api/jobs/alert/route";
 import { cancelPaidOrder, recordPaidOrder, runFulfillment, type StepName, type StepRunner } from "@/server/fulfillment-steps";
 import type { RedisLike } from "@/server/redis";
 
@@ -112,7 +113,65 @@ describe("fulfillment steps", () => {
     const done = await runFulfillment(redis, "cs_1", m.runners);
     expect(m.calls).toEqual(["purchase_event", "gift_pdf", "upscale"]);
     expect(done.steps.artelo).toBeUndefined();
-    // Cancelling again after submission is refused.
-    expect(await cancelPaidOrder(redis, "cs_1")).toBe(true);
+  });
+
+  it("cancelling during the prepare phase blocks, then prevents Artelo and refunds exactly once", async () => {
+    const redis = new MemoryRedisLike();
+    await recordPaidOrder(redis, order);
+    let resolveUpscale!: () => void;
+    const m = makeRunners({ upscale: () => new Promise<void>((resolve) => { resolveUpscale = resolve; }) });
+    const prepare = runFulfillment(redis, "cs_1", m.runners, { phase: "prepare" });
+    // The prepare phase holds the lock, so a cancel during upscale is refused (LOCK_BUSY).
+    await expect(cancelPaidOrder(redis, "cs_1")).rejects.toThrow(/LOCK_BUSY/);
+    resolveUpscale();
+    await prepare;
+
+    // After prepare releases the lock, cancel + refund once.
+    let refunds = 0;
+    expect(await cancelPaidOrder(redis, "cs_1", async () => { refunds += 1; return "re_1"; })).toBe(true);
+    expect(refunds).toBe(1);
+    // Idempotent: a second cancel never refunds twice.
+    expect(await cancelPaidOrder(redis, "cs_1", async () => { refunds += 1; return "re_2"; })).toBe(true);
+    expect(refunds).toBe(1);
+
+    // The artelo phase re-reads cancelledAt under a fresh lock and never submits.
+    const arteloCalls: string[] = [];
+    const m2 = makeRunners({ artelo: async () => { arteloCalls.push("artelo"); } });
+    const done = await runFulfillment(redis, "cs_1", m2.runners, { phase: "artelo" });
+    expect(arteloCalls).toHaveLength(0);
+    expect(done.cancelledAt).toBeTruthy();
+    expect(done.refundId).toBe("re_1");
+  });
+
+  it("refuses to cancel once Artelo has already submitted", async () => {
+    const redis = new MemoryRedisLike();
+    await recordPaidOrder(redis, order);
+    const m = makeRunners();
+    await runFulfillment(redis, "cs_1", m.runners);
+    expect(await cancelPaidOrder(redis, "cs_1")).toBe(false);
+  });
+});
+
+describe("QStash alert route", () => {
+  const originalCurrent = process.env.QSTASH_CURRENT_SIGNING_KEY;
+  const originalNext = process.env.QSTASH_NEXT_SIGNING_KEY;
+
+  it("returns 503 without signing keys and 401 on an invalid signature", async () => {
+    delete process.env.QSTASH_CURRENT_SIGNING_KEY;
+    delete process.env.QSTASH_NEXT_SIGNING_KEY;
+    const res503 = await alertPost(new Request("http://x/api/jobs/alert", { method: "POST", body: "{}" }));
+    expect(res503.status).toBe(503);
+
+    process.env.QSTASH_CURRENT_SIGNING_KEY = "csig_current";
+    process.env.QSTASH_NEXT_SIGNING_KEY = "csig_next";
+    const res401 = await alertPost(
+      new Request("http://x/api/jobs/alert", { method: "POST", body: "{}", headers: { "upstash-signature": "bad-signature" } }),
+    );
+    expect(res401.status).toBe(401);
+
+    if (originalCurrent === undefined) delete process.env.QSTASH_CURRENT_SIGNING_KEY;
+    else process.env.QSTASH_CURRENT_SIGNING_KEY = originalCurrent;
+    if (originalNext === undefined) delete process.env.QSTASH_NEXT_SIGNING_KEY;
+    else process.env.QSTASH_NEXT_SIGNING_KEY = originalNext;
   });
 });
