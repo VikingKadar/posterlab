@@ -6,6 +6,7 @@ import type { RedisLike } from "@/server/redis";
 /** Minimal in-memory Redis for unit-testing the fulfillment checkpoint logic. */
 class MemoryRedisLike implements RedisLike {
   private readonly map = new Map<string, string>();
+  private readonly sets = new Map<string, Set<string>>();
 
   async get<T>(key: string): Promise<T | null> {
     const raw = this.map.get(key);
@@ -41,6 +42,29 @@ class MemoryRedisLike implements RedisLike {
 
   async expire(): Promise<number> {
     return 1;
+  }
+
+  async sadd(key: string, ...members: string[]): Promise<number> {
+    let set = this.sets.get(key);
+    if (!set) {
+      set = new Set<string>();
+      this.sets.set(key, set);
+    }
+    let added = 0;
+    for (const member of members) if (!set.has(member)) { set.add(member); added += 1; }
+    return added;
+  }
+
+  async smembers(key: string): Promise<string[]> {
+    return [...(this.sets.get(key) ?? [])];
+  }
+
+  async srem(key: string, ...members: string[]): Promise<number> {
+    const set = this.sets.get(key);
+    if (!set) return 0;
+    let removed = 0;
+    for (const member of members) if (set.delete(member)) removed += 1;
+    return removed;
   }
 
   async eval(script: string, keys: string[], args: (string | number)[]): Promise<unknown> {

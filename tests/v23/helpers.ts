@@ -12,5 +12,6 @@ export const redis: RedisLike = {
     return raw.set(k, s);
   },
   del: (k) => raw.del(k), incr: (k) => raw.incr(k), decr: (k) => raw.decr(k), expire: (k, s) => raw.expire(k, s),
+  sadd: (k, ...m) => raw.sadd(k, ...m), smembers: (k) => raw.smembers(k), srem: (k, ...m) => raw.srem(k, ...m),
   eval: (script, keys, args) => raw.eval(script, keys.length, ...keys, ...args.map(String)),
 };

@@ -6,6 +6,9 @@ export interface RedisLike {
   incr(key: string): Promise<number>;
   decr(key: string): Promise<number>;
   expire(key: string, seconds: number): Promise<number>;
+  sadd(key: string, ...members: string[]): Promise<number>;
+  smembers(key: string): Promise<string[]>;
+  srem(key: string, ...members: string[]): Promise<number>;
   eval(script: string, keys: string[], args: (string | number)[]): Promise<unknown>;
 }
 

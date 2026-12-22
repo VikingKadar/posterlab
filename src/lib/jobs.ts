@@ -1,11 +1,9 @@
-import { mkdir, readdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
-import path from "node:path";
 import { unpurchasedDeleteAfter, purchasedDeleteAfter } from "@/lib/env";
+import { getJobStore } from "@/lib/job-store";
 import { getStyle, isStyleId } from "@/lib/styles";
-import { dataDir, deleteDataFile, resolveDataPath } from "@/lib/storage";
+import { deleteDataFile } from "@/lib/storage";
 import { PRODUCT } from "@/lib/product";
 import type { PaidSession, PreviewJob, PublicPreview } from "@/lib/types";
-import { isJobId } from "@/lib/ids";
 
 const locks = new Map<string, Promise<unknown>>();
 
@@ -21,56 +19,24 @@ export function withJobLock<T>(id: string, task: () => Promise<T>): Promise<T> {
   return current;
 }
 
-function jobPath(id: string): string {
-  if (!isJobId(id)) throw new Error("Invalid preview id");
-  return resolveDataPath(path.join("jobs", `${id}.json`));
-}
-
 export async function writeJob(job: PreviewJob): Promise<void> {
-  const full = jobPath(job.id);
-  await mkdir(path.dirname(full), { recursive: true });
-  const temporary = `${full}.${process.pid}.tmp`;
-  await writeFile(temporary, JSON.stringify(job));
-  await rename(temporary, full);
+  await getJobStore().writeJob(job);
 }
 
 export async function readJob(id: string): Promise<PreviewJob | null> {
-  if (!isJobId(id)) return null;
-  try {
-    const raw = await readFile(jobPath(id), "utf8");
-    return JSON.parse(raw) as PreviewJob;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
-    throw error;
-  }
+  return getJobStore().readJob(id);
+}
+
+export async function deleteJob(id: string): Promise<void> {
+  await getJobStore().deleteJob(id);
 }
 
 export async function listJobs(): Promise<PreviewJob[]> {
-  const directory = path.join(dataDir(), "jobs");
-  let names: string[];
-  try {
-    names = await readdir(directory);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
-    throw error;
-  }
-  const jobs: PreviewJob[] = [];
-  for (const name of names) {
-    if (!name.endsWith(".json")) continue;
-    const job = await readJob(name.slice(0, -".json".length));
-    if (job) jobs.push(job);
-  }
-  return jobs;
+  return getJobStore().listJobs();
 }
 
 export async function findJobByCheckoutSession(sessionId: string): Promise<PreviewJob | null> {
-  if (!sessionId || sessionId.length > 200) return null;
-  for (const job of await listJobs()) {
-    if (job.checkout?.sessionId === sessionId) return job;
-    // A paid older tab is recorded even when a newer open session exists.
-    if (job.paidSessions?.some((paid) => paid.sessionId === sessionId)) return job;
-  }
-  return null;
+  return getJobStore().findJobByCheckoutSession(sessionId);
 }
 
 /** Used by the (optional) Artelo delivery webhook to begin the 30-day purchased-photo clock. */
@@ -159,16 +125,6 @@ export function toPublicPreview(job: PreviewJob, sessionId?: string): PublicPrev
   };
 }
 
-async function unlinkIfExists(relativePath: string): Promise<boolean> {
-  try {
-    await unlink(resolveDataPath(relativePath));
-    return true;
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-    return false;
-  }
-}
-
 /**
  * Deletes customer files when due.
  * - Unpurchased: default 48h after creation (configurable 24–72h).
@@ -206,7 +162,8 @@ export async function purgeExpiredCustomerFiles(now = new Date()): Promise<{ job
       await deleteDataFile(relativePath).catch(() => undefined);
       files += 1;
     }
-    if (await unlinkIfExists(path.join("jobs", `${job.id}.json`))) jobs += 1;
+    await deleteJob(job.id);
+    jobs += 1;
   }
   return { jobs, files };
 }
