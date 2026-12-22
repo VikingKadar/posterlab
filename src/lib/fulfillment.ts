@@ -20,7 +20,7 @@ function trackingStatus(value: "sent" | "failed" | "skipped"): { status: "sent" 
   return value === "sent" ? { status: value, sentAt: new Date().toISOString() } : { status: value };
 }
 
-async function maybeSendOrderCompleted(job: PreviewJob): Promise<void> {
+export async function sendOrderTracking(job: PreviewJob): Promise<void> {
   if (job.checkout?.mode !== "stripe") return;
   const selection = job.checkout.selection;
   const style = getStyle(job.styleId);
@@ -131,7 +131,7 @@ export async function fulfillPaidPreview(input: {
     // Case B: already fully ordered (duplicate webhook of the same session). Do not corrupt
     // fulfillmentStatus; just make sure tracking is complete and status is ordered.
     if (job.artelo) {
-      await maybeSendOrderCompleted(job);
+      await sendOrderTracking(job);
       if (job.fulfillmentStatus !== "ordered") {
         job.fulfillmentStatus = "ordered";
         job.updatedAt = nowIso;
@@ -163,7 +163,7 @@ export async function fulfillPaidPreview(input: {
 
     // The sale is a fact even if Topaz or Artelo is down. Fire Meta Purchase + PostHog
     // immediately and independently of the print pipeline, before any upscale/order work.
-    await maybeSendOrderCompleted(job);
+    await sendOrderTracking(job);
 
     try {
       const originalBytes = await readDataFile(job.originalPreview.relativePath);

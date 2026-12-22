@@ -1,35 +1,62 @@
-import { Receiver } from "@upstash/qstash";
+import { Client, Receiver } from "@upstash/qstash";
 import { Redis } from "@upstash/redis";
 import { NextResponse } from "next/server";
-import { runFulfillment, type StepName, type StepRunner } from "@/server/fulfillment-steps";
+import { publicOrigin } from "@/lib/env";
+import { createFulfillmentRunners } from "@/server/fulfillment-runners";
+import { runFulfillment } from "@/server/fulfillment-steps";
 import type { RedisLike } from "@/server/redis";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
 
-// DeepSeek: move the bodies from lib/fulfillment.ts, lib/topaz.ts and lib/gift-reveal.ts into these four runners.
-const todo = (name: string): StepRunner => async () => { throw new Error(`NOT_IMPLEMENTED:${name}`); };
-const runners: Record<StepName, StepRunner> = {
-  purchase_event: todo("purchase_event"), // buildPurchase + sendToMeta + PostHog order_completed
-  gift_pdf: todo("gift_pdf"),
-  upscale: todo("upscale"), // save topazProcessId before polling, so a retry does not pay for a second job
-  artelo: todo("artelo"), // ArteloClient.createOnce with orderId = order.orderId
-};
+const runners = createFulfillmentRunners();
 
 export async function POST(request: Request) {
+  const current = process.env.QSTASH_CURRENT_SIGNING_KEY;
+  const next = process.env.QSTASH_NEXT_SIGNING_KEY;
+  if (!current || !next) {
+    return NextResponse.json({ error: "QStash signing keys are not configured." }, { status: 503 });
+  }
+
   const body = await request.text();
-  const receiver = new Receiver({ currentSigningKey: process.env.QSTASH_CURRENT_SIGNING_KEY!, nextSigningKey: process.env.QSTASH_NEXT_SIGNING_KEY! });
+  const receiver = new Receiver({ currentSigningKey: current, nextSigningKey: next });
   try {
-    await receiver.verify({ signature: request.headers.get("upstash-signature") ?? "", body, url: `${process.env.NEXT_PUBLIC_APP_URL}/api/jobs/fulfill` });
+    await receiver.verify({
+      signature: request.headers.get("upstash-signature") ?? "",
+      body,
+      url: `${publicOrigin()}/api/jobs/fulfill`,
+    });
   } catch {
     return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
   }
-  const { checkoutSessionId } = JSON.parse(body) as { checkoutSessionId: string };
+
+  const payload = JSON.parse(body) as { checkoutSessionId: string; phase?: "prepare" | "artelo" };
+  const phase = payload.phase ?? "prepare";
+
   try {
-    await runFulfillment(Redis.fromEnv() as unknown as RedisLike, checkoutSessionId, runners);
+    const redis = Redis.fromEnv() as unknown as RedisLike;
+    await runFulfillment(redis, payload.checkoutSessionId, runners, { phase });
+
+    // After the prepare phase, schedule the Artelo step after the cancellation window.
+    if (phase === "prepare") {
+      const windowSeconds = Number(process.env.ARTELO_CANCEL_WINDOW_SECONDS ?? 3600);
+      const qstash = new Client({ token: process.env.QSTASH_TOKEN! });
+      if (windowSeconds > 0) {
+        await qstash.publishJSON({
+          url: `${publicOrigin()}/api/jobs/fulfill`,
+          body: { checkoutSessionId: payload.checkoutSessionId, phase: "artelo" },
+          deduplicationId: `artelo-${payload.checkoutSessionId}`,
+          delay: windowSeconds,
+          failureCallback: `${publicOrigin()}/api/jobs/alert`,
+        });
+      } else {
+        // Tests and local runs can disable the window to run Artelo immediately.
+        await runFulfillment(redis, payload.checkoutSessionId, runners, { phase: "artelo" });
+      }
+    }
     return NextResponse.json({ ok: true });
   } catch (e) {
-    console.error("[fulfill]", checkoutSessionId, e instanceof Error ? e.message : e);
+    console.error("[fulfill]", payload.checkoutSessionId, e instanceof Error ? e.message : e);
     return NextResponse.json({ error: "retry" }, { status: 500 });
   }
 }
