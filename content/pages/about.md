@@ -19,7 +19,7 @@ In Scandinavian homes, the walls get as much thought as the furniture. Fewer thi
 1. **You choose a style and upload a photo.** Our three styles, The Gallery, The Scandinavian and The Royal, were designed by us in Sweden.
 2. **AI creates your portrait from your photo.** We designed the styles and the instructions it follows. Nobody paints it by hand, which is why you can see it in seconds. You see the result in its frame within seconds, before you pay anything.
 3. **We prepare a high-resolution print file** from the exact preview you approved. No surprises, no second version.
-4. **Our production partner in the USA prints and frames it.** Matte gallery paper, a solid wood frame in Black or Natural Oak, shipped free with tracking.
+4. **Our production partner in the USA prints and frames it.** Matte gallery paper, a wood frame in Black or Natural Oak, shipped free with tracking.
 
 ## What we promise
 

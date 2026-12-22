@@ -1,0 +1,125 @@
+import Link from "next/link";
+import { AiDisclosure } from "@/components/ai-disclosure";
+import {
+  breadcrumbJsonLd,
+  faqJsonLd,
+  JsonLd,
+  landingStyleId,
+  productJsonLd,
+  type LandingContent,
+  type LandingSlug,
+} from "@/lib/seo";
+
+export function LandingPage({ slug, content }: { slug: LandingSlug; content: LandingContent }) {
+  const styleId = landingStyleId(slug);
+  const ctaHref = styleId ? `/create?style=${styleId}` : "/create";
+  const breadcrumb = content.breadcrumb ?? [content.h1];
+
+  return (
+    <main className="mx-auto max-w-3xl px-5 py-10">
+      <JsonLd data={breadcrumbJsonLd(breadcrumb, content.path)} />
+      <JsonLd data={productJsonLd("99", content.meta_description)} />
+      {content.faq?.length ? <JsonLd data={faqJsonLd(content.faq)} /> : null}
+
+      <h1 className="font-serif text-h1 text-balance lg:text-h1-lg">{content.h1}</h1>
+      <p className="mt-3 text-lg text-umber">{content.subhead}</p>
+      {content.price_anchor ? <p className="mt-2 text-small text-umber">{content.price_anchor}</p> : null}
+
+      <Link
+        href={ctaHref}
+        className="mt-4 inline-flex min-h-[54px] items-center justify-center rounded-ui bg-ink px-6 text-[17px] font-semibold text-paper transition-colors hover:bg-ink-hover"
+      >
+        {content.cta}
+      </Link>
+      <AiDisclosure className="mt-3" />
+
+      {content.intro ? <p className="mt-8 text-umber">{content.intro}</p> : null}
+
+      {content.blocks?.length ? (
+        <section className="mt-8 space-y-6" aria-label="Highlights">
+          {content.blocks.map((block) => (
+            <div key={block.title} className="border-t border-rule pt-4">
+              <h2 className="font-serif text-h2">{block.title}</h2>
+              <p className="mt-1 text-umber">{block.body}</p>
+            </div>
+          ))}
+        </section>
+      ) : null}
+
+      {content.examples?.length ? (
+        <section className="mt-8" aria-label="Examples">
+          <h2 className="font-serif text-h2">{content.examples_title ?? "Three styles, one very good pet."}</h2>
+          <ul className="mt-3 space-y-1 text-umber">
+            {content.examples.map((example) => (
+              <li key={example.caption}>{example.caption}</li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {content.photo_guide ? (
+        <section className="mt-8" aria-label="Photo guide">
+          <h2 className="font-serif text-h2">{content.photo_guide.title}</h2>
+          <ol className="mt-4 space-y-3">
+            {content.photo_guide.steps.map((step) => (
+              <li key={step.title} className="border-t border-rule pt-3">
+                <span className="font-semibold">{step.title}. </span>
+                <span className="text-umber">{step.body}</span>
+              </li>
+            ))}
+          </ol>
+          <h3 className="mt-6 font-semibold">{content.photo_guide.coat_tips_title}</h3>
+          <ul className="mt-2 space-y-1 text-umber">
+            {content.photo_guide.coat_tips.map((tip) => (
+              <li key={tip.coat}>
+                <strong>{tip.coat}:</strong> {tip.tip}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {content.faq?.length ? (
+        <section className="mt-10" aria-label="Frequently asked questions">
+          <h2 className="font-serif text-h2">Questions, answered.</h2>
+          <dl className="mt-4 border-b border-rule">
+            {content.faq.map((entry) => (
+              <div key={entry.q} className="border-t border-rule py-4">
+                <dt className="font-semibold">{entry.q}</dt>
+                <dd className="mt-1 text-umber">{entry.a}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      ) : null}
+
+      {content.internal_links?.length ? (
+        <nav className="mt-8 border-t border-rule pt-6 text-small" aria-label="Related pages">
+          {content.internal_links.map((link) => (
+            <Link key={link.href} href={link.href} className="mr-4 inline-block text-ink underline-offset-4 hover:underline">
+              {link.anchor}
+            </Link>
+          ))}
+        </nav>
+      ) : null}
+
+      {content.cross_link ? (
+        <p className="mt-8 text-small text-umber">
+          {content.cross_link.text}{" "}
+          <Link href={content.cross_link.href} className="text-ink underline underline-offset-4">
+            {content.cross_link.anchor}
+          </Link>
+        </p>
+      ) : null}
+
+      <div className="mt-10">
+        <Link
+          href={ctaHref}
+          className="inline-flex min-h-[54px] items-center justify-center rounded-ui bg-ink px-6 text-[17px] font-semibold text-paper transition-colors hover:bg-ink-hover"
+        >
+          {content.cta}
+        </Link>
+      </div>
+    </main>
+  );
+}

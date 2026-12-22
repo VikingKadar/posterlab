@@ -7,7 +7,7 @@ import { readJob } from "@/lib/jobs";
 import { formatUsd, getFrame } from "@/lib/product";
 import { getStyle } from "@/lib/styles";
 
-export const metadata: Metadata = { title: "Your order" };
+export const metadata: Metadata = { title: "Your order", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
 export default async function MockCheckoutPage({ searchParams }: { searchParams: Promise<{ preview?: string }> }) {

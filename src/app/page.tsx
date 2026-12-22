@@ -4,7 +4,9 @@ import { FaqSection } from "@/components/faq-section";
 import { TrustTable } from "@/components/trust-table";
 import { WallFrame } from "@/components/wall-frame";
 import { copy, fillCopy } from "@/lib/copy";
+import { faqEntries } from "@/lib/content";
 import { orderByDateLabel } from "@/lib/env";
+import { faqJsonLd, JsonLd, organizationJsonLd, productJsonLd } from "@/lib/seo";
 import { publicStyles } from "@/lib/styles";
 
 export default function HomePage() {
@@ -14,6 +16,9 @@ export default function HomePage() {
 
   return (
     <main>
+      <JsonLd data={organizationJsonLd()} />
+      <JsonLd data={productJsonLd("99", copy.hero.subhead)} />
+      <JsonLd data={faqJsonLd(faqEntries())} />
       <section className="flex flex-col lg:grid lg:grid-cols-2 lg:items-center">
         <div className="order-first px-5 pt-6 lg:order-last lg:px-16">
           <h1 className="font-serif text-h1 text-balance lg:text-h1-lg">{copy.hero.h1}</h1>

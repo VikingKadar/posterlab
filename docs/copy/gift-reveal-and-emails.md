@@ -51,7 +51,7 @@ B2 links to the preview, so unfinished-order deletion must run at 72h, not 24h. 
 >
 > *[Preview image]*
 >
-> **$99** · 12×16" solid wood frame · Free US shipping
+> **$99** · 12×16" wood frame · Free US shipping
 >
 > **[ Frame My Portrait ]**
 >

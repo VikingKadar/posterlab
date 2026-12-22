@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { PreviewView } from "@/app/preview/[id]/preview-view";
 import { readJob, toPublicPreview } from "@/lib/jobs";
 
-export const metadata: Metadata = { title: "Your preview" };
+export const metadata: Metadata = { title: "Your preview", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
 
 export default async function PreviewPage({ params }: { params: Promise<{ id: string }> }) {

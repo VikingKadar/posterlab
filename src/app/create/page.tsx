@@ -8,7 +8,19 @@ import { PRODUCT } from "@/lib/product";
 import { SESSION_COOKIE } from "@/lib/session";
 import { isStyleId, publicStyles } from "@/lib/styles";
 
-export const metadata: Metadata = { title: "Preview Your Pet Free" };
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{ style?: string | string[] }>;
+}): Promise<Metadata> {
+  const params = await searchParams;
+  const style = Array.isArray(params.style) ? params.style[0] : params.style;
+  // Style-deep links are entry points for ads, not canonical indexable pages.
+  if (style) {
+    return { title: "Preview Your Pet Free", robots: { index: false, follow: true }, alternates: { canonical: "/create" } };
+  }
+  return { title: "Preview Your Pet Free" };
+}
 
 export default async function CreatePage({
   searchParams,

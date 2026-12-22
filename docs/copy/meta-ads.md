@@ -31,10 +31,10 @@ Skip the guessing this year. Upload a photo of the pet they love most, pick a st
 |---|---|
 | A | There's one photo they show everyone. Frame it. |
 | B | Some gifts get put away. This one gets a nail in the wall. |
-| C | The face they wake up to, in a solid wood frame. |
+| C | The face they wake up to, in a wood frame. |
 
 **Primary text**
-You know the photo. The one they've shown every friend, every coworker, every stranger at a party. Turn it into a gallery portrait, framed in solid wood and shipped free across the US. Preview it free before you pay.
+You know the photo. The one they've shown every friend, every coworker, every stranger at a party. Turn it into a gallery portrait, framed in wood and shipped free across the US. Preview it free before you pay.
 
 **Headline:** The Photo They Show Everyone
 **CTA:** Shop Now
