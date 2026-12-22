@@ -42,6 +42,15 @@ export function newEventId(): string {
   return randomUUID();
 }
 
+/** Per-platform retry backoff for failed Meta / PostHog deliveries, in minutes. */
+export const RETRY_DELAY_MINUTES = [1, 5, 15, 60, 180, 360] as const;
+
+/** Delay in minutes for a given 0-based retry attempt; stays at the last rung past six attempts. */
+export function retryDelayMinutes(attempt: number): number {
+  const a = Math.max(0, Math.floor(attempt));
+  return RETRY_DELAY_MINUTES[Math.min(a, RETRY_DELAY_MINUTES.length - 1)] ?? 360;
+}
+
 export function hashSha256(value: string): string {
   return createHash("sha256").update(value.trim().toLowerCase()).digest("hex");
 }
@@ -60,7 +69,8 @@ export function trackingConfig() {
 export function fbcFromFbclid(fbclid: string | undefined, ts: number | string | undefined): string | undefined {
   if (!fbclid) return undefined;
   const clickTs = Number(ts);
-  const safeTs = Number.isFinite(clickTs) && clickTs > 0 ? Math.floor(clickTs) : Math.floor(Date.now() / 1000);
+  // fbc creationTime is 13-digit milliseconds. Never divide by 1000; the fallback is Date.now() (ms).
+  const safeTs = Number.isFinite(clickTs) && clickTs > 0 ? Math.floor(clickTs) : Date.now();
   return `fb.1.${safeTs}.${fbclid}`;
 }
 
@@ -147,8 +157,8 @@ export function buildMetaUserData(user: TrackingUserData = {}): Record<string, u
   if (user.visitorId) data.external_id = [hashSha256(user.visitorId)];
   if (user.ip) data.client_ip_address = user.ip;
   if (user.userAgent) data.client_user_agent = user.userAgent.slice(0, 500);
-  if (user.fbp) data.fbp = user.fbp.slice(0, 200);
-  if (user.fbc) data.fbc = user.fbc.slice(0, 300);
+  if (user.fbp) data.fbp = user.fbp;
+  if (user.fbc) data.fbc = user.fbc;
   return data;
 }
 

@@ -122,10 +122,6 @@ export function parseOrderSelection(input: unknown): OrderSelection {
     throw new AppError("The digital file option must be true or false.", 400);
   }
 
-  if (pack === "two_pack" && digitalBump) {
-    throw new AppError("The 2-pack and the single digital-file bump cannot be combined.", 400);
-  }
-
   return { frame, pack, digitalBump };
 }
 
@@ -143,8 +139,8 @@ export function selectionEquals(a: OrderSelection, b: OrderSelection): boolean {
 }
 
 /**
- * Server-side source of truth for $99 / $114 / $149.
- * The digital file ($15) and the 2-pack ($149) are mutually exclusive offers.
+ * Server-side source of truth for $99 / $114 / $149 / $164.
+ * The digital file (+$15) is an optional line item on top of either pack.
  */
 export function quoteOrder(input: OrderSelection, styleName?: string): OrderQuote {
   const selection = parseOrderSelection(input);
@@ -159,10 +155,21 @@ export function quoteOrder(input: OrderSelection, styleName?: string): OrderQuot
         quantity: 1,
       },
     ];
+    if (selection.digitalBump) {
+      lines.push({
+        id: "digital",
+        name: "High-Resolution Digital File",
+        unitAmountCents: PRODUCT.digitalBumpCents,
+        quantity: 1,
+      });
+    }
+    const amountCents = selection.digitalBump
+      ? PRODUCT.twoPackPriceCents + PRODUCT.digitalBumpCents
+      : PRODUCT.twoPackPriceCents;
     return {
       selection,
-      amountCents: PRODUCT.twoPackPriceCents,
-      valueDollars: PRODUCT.twoPackPriceCents / 100,
+      amountCents,
+      valueDollars: amountCents / 100,
       currency: "USD",
       frameCount: 2,
       arteloUnitPriceDollars: PRODUCT.twoPackPriceCents / 100 / 2,

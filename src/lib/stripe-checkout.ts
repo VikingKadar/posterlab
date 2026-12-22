@@ -8,6 +8,7 @@ import { getStyle } from "@/lib/styles";
 import { dispatchTrackingEvent, newEventId } from "@/lib/tracking";
 import { sanitizeAttribution, type Attribution } from "@/lib/tracking-events";
 import type { PreviewJob } from "@/lib/types";
+import { assertLiveReady } from "@/server/env-guard";
 
 export type CheckoutTrackingContext = {
   ip?: string;
@@ -120,11 +121,13 @@ export async function createCheckoutForPreview(input: {
     eventId,
     selection,
     amountCents: quote.amountCents,
+    tracking: input.trackingContext,
   };
 
   const secret = process.env.STRIPE_SECRET_KEY;
   if (secret) {
     assertStripeKeyIsTest(secret);
+    if (secret.startsWith("sk_live_")) assertLiveReady(process.env);
     const stripe = new Stripe(secret);
     const metadata = stripeMetadata(job, eventId, quote.amountCents, attribution);
     const session = await stripe.checkout.sessions.create({
@@ -152,6 +155,7 @@ export async function createCheckoutForPreview(input: {
       eventId,
       selection,
       amountCents: quote.amountCents,
+      tracking: input.trackingContext,
     };
   }
 
@@ -203,13 +207,37 @@ export async function onCheckoutCompleted(session: Stripe.Checkout.Session): Pro
   if (session.payment_status !== "paid" && session.payment_status !== "no_payment_required") {
     return { ok: false, retry: false, error: "Payment is not complete yet." };
   }
+  // Never fall back to mock Artelo/Topaz/Gemini when a live Stripe payment arrives.
+  const isLive =
+    session.livemode === true ||
+    session.id.startsWith("cs_live_") ||
+    (process.env.STRIPE_SECRET_KEY ?? "").startsWith("sk_live_");
+  if (isLive) {
+    try {
+      assertLiveReady(process.env);
+    } catch (error) {
+      return {
+        ok: false,
+        retry: false,
+        error: error instanceof Error ? error.message : "Live checkout is blocked.",
+      };
+    }
+  }
+
   const meta = session.metadata ?? {};
   const previewId = meta.preview_id ?? meta.previewId;
   if (!previewId) return { ok: false, retry: false, error: "Checkout is missing a preview." };
   const job = await readJob(previewId);
   if (!job) return { ok: false, retry: false, error: "Unknown preview." };
-  if (!job.checkout || job.checkout.sessionId !== session.id) {
-    return { ok: false, retry: false, error: "The checkout session does not match this preview." };
+  // Every paid session is persisted, even when the customer paid an older tab after
+  // opening a newer checkout. The mismatch is logged, never silently dropped.
+  if (!job.checkout) {
+    return { ok: false, retry: false, error: "This preview has no checkout record." };
+  }
+  if (job.checkout.sessionId !== session.id) {
+    console.error(
+      `[checkout] paid session ${session.id} differs from the open checkout ${job.checkout.sessionId} for preview ${previewId}; still recording the paid order.`,
+    );
   }
   let selection;
   try {

@@ -31,7 +31,7 @@ export type ArteloCreateOrderRequest = {
   instructions: string;
   customerAddress: {
     name: string;
-    email: string;
+    email?: string;
     phone?: string;
     street1: string;
     street2?: string;
@@ -107,7 +107,8 @@ export function buildArteloCreateOrder(input: {
     instructions: "Custom AI-created pet portrait. 12×16 framed print. Printed & framed in the USA.",
     customerAddress: {
       name: input.shipping.name,
-      email: input.shipping.email,
+      // Artelo caps email at 50 characters and it is optional: omit a longer one rather than lose the order.
+      ...(input.shipping.email.length <= 50 ? { email: input.shipping.email } : {}),
       phone: input.shipping.phone,
       street1: input.shipping.street1,
       street2: input.shipping.street2,

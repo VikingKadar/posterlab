@@ -4,6 +4,7 @@ import { PRODUCT } from "@/lib/product";
 export interface RateLimitStore {
   increment(key: string, windowSeconds: number): Promise<number>;
   addFloat(key: string, amount: number, windowSeconds: number): Promise<number>;
+  decrement(key: string, windowSeconds: number): Promise<number>;
 }
 
 type Bucket = { count: number; resetAt: number };
@@ -25,6 +26,17 @@ export class MemoryRateLimitStore implements RateLimitStore {
       return amount;
     }
     existing.count += amount;
+    return existing.count;
+  }
+
+  async decrement(key: string, _windowSeconds: number): Promise<number> {
+    const time = this.now();
+    const existing = this.buckets.get(key);
+    if (!existing || existing.resetAt <= time) {
+      this.buckets.set(key, { count: 0, resetAt: time + _windowSeconds * 1000 });
+      return 0;
+    }
+    existing.count = Math.max(0, existing.count - 1);
     return existing.count;
   }
 
@@ -60,6 +72,17 @@ export class UpstashRateLimitStore implements RateLimitStore {
     // First write for this key sets the TTL. A negative refund never extends it.
     if (amount > 0 && Math.abs(total - amount) < 1e-9) {
       await this.command(["EXPIRE", key, windowSeconds]);
+    }
+    return total;
+  }
+
+  async decrement(key: string, _windowSeconds: number): Promise<number> {
+    const raw = await this.command<string | number>(["DECR", key]);
+    const total = Number(raw);
+    if (!Number.isFinite(total)) throw new AppError("Preview limits are temporarily unavailable.", 503);
+    if (total < 0) {
+      await this.command(["SET", key, "0"]);
+      return 0;
     }
     return total;
   }
@@ -149,6 +172,20 @@ export async function consumePreviewAttempt(
     );
   }
   return { sessionCount, ipCount };
+}
+
+/**
+ * Returns a failed preview attempt to the visitor's 2-free-preview allowance.
+ * The daily AI budget is deliberately NOT refunded: Google may bill a call
+ * that timed out or failed on our side. Idempotent under repeated failures.
+ */
+export async function refundPreviewAttempt(
+  store: RateLimitStore,
+  input: { sessionId: string; ip: string },
+  limits: PreviewLimits = previewLimits(),
+): Promise<void> {
+  await store.decrement(`preview:session:${input.sessionId}`, limits.sessionWindowSeconds);
+  await store.decrement(`preview:ip:${input.ip}`, limits.ipWindowSeconds);
 }
 
 export function aiBudgetKey(now = new Date()): string {

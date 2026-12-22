@@ -71,10 +71,10 @@ export function aiDailyBudgetUsd(): number {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 25;
 }
 
-/** Conservative all-in estimate per Nano Banana 3 1K preview (image + prompt tokens). */
+/** Conservative all-in estimate per Nano Banana 3 2K preview (image + prompt/thinking tokens). */
 export function aiPreviewCostUsd(): number {
-  const parsed = Number(process.env.GEMINI_PREVIEW_COST_USD || 0.04);
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0.04;
+  const parsed = Number(process.env.GEMINI_PREVIEW_COST_USD || 0.06);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0.06;
 }
 
 export function orderByDateLabel(): string {

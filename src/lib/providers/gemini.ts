@@ -1,48 +1,37 @@
+import { GoogleGenAI } from "@google/genai";
+import sharp from "sharp";
 import { AppError } from "@/lib/errors";
 import type { GenerationRequest, GenerationResult, ImageProvider } from "@/lib/providers/types";
 
-const DEFAULT_BASE = "https://generativelanguage.googleapis.com/v1beta";
+const MODEL = "gemini-nano-banana-3";
 
-/** Locked preview model: Nano Banana 3 at 1K. The daily USD circuit breaker lives in previews.ts. */
+/** Locked preview model: Nano Banana 3 at 2K, 3:4. Every call passes store: false. */
 export function previewModel(): string {
-  return process.env.GEMINI_PREVIEW_MODEL || "gemini-nano-banana-3";
-}
-
-export function geminiGenerateUrl(model: string, base = process.env.GEMINI_API_BASE || DEFAULT_BASE): string {
-  return `${base.replace(/\/$/, "")}/models/${encodeURIComponent(model)}:generateContent`;
+  return process.env.GEMINI_PREVIEW_MODEL || MODEL;
 }
 
 /**
- * Gemini generateContent body for Nano Banana 3 (1K preview only).
+ * Interactions API body for Nano Banana 3. `store: false` is mandatory: without it,
+ * the paid tier retains customer photos for 55 days, which breaks the 72-hour promise.
  */
-export function buildGeminiGenerateBody(request: GenerationRequest): {
-  contents: { role: string; parts: unknown[] }[];
-  generationConfig: {
-    responseModalities: string[];
-    imageConfig: { aspectRatio: string; imageSize: "1K" | "4K" };
-  };
-} {
+export function buildGeminiGenerateBody(request: GenerationRequest) {
   return {
-    contents: [
-      {
-        role: "user",
-        parts: [
-          { text: request.prompt },
-          ...request.images.map((image) => ({
-            inline_data: {
-              mime_type: image.mimeType,
-              data: image.bytes.toString("base64"),
-            },
-          })),
-        ],
-      },
+    model: previewModel(),
+    store: false,
+    input: [
+      { type: "text" as const, text: request.prompt },
+      ...request.images.map((image) => ({
+        type: "image" as const,
+        mime_type: image.mimeType,
+        data: image.bytes.toString("base64"),
+      })),
     ],
-    generationConfig: {
-      responseModalities: ["IMAGE"],
-      imageConfig: {
-        aspectRatio: "3:4",
-        imageSize: request.imageSize,
-      },
+    generation_config: { thinking_level: "medium" as const },
+    response_format: {
+      type: "image" as const,
+      mime_type: "image/png" as const,
+      aspect_ratio: "3:4" as const,
+      image_size: request.imageSize,
     },
   };
 }
@@ -51,34 +40,12 @@ export function extractGeminiImage(payload: unknown): { mimeType: string; bytes:
   if (!payload || typeof payload !== "object") {
     throw new AppError("The image service returned an empty response.", 502);
   }
-  const record = payload as {
-    promptFeedback?: { blockReason?: string };
-    error?: { message?: string };
-    candidates?: { content?: { parts?: unknown[] } }[];
-  };
-  if (record.promptFeedback?.blockReason) {
-    throw new AppError("The image model declined this photo. Try a different picture.", 422);
+  const record = payload as { output_image?: { data?: string } };
+  const data = record.output_image?.data;
+  if (!data || typeof data !== "string" || data.length === 0) {
+    throw new AppError("The image service did not return an image.", 502);
   }
-  if (record.error?.message) {
-    throw new AppError("The image service rejected the request.", 502);
-  }
-  const parts = record.candidates?.[0]?.content?.parts ?? [];
-  for (const part of parts) {
-    if (!part || typeof part !== "object") continue;
-    const entry = part as {
-      inlineData?: { mimeType?: string; data?: string };
-      inline_data?: { mime_type?: string; data?: string };
-    };
-    const inline = entry.inlineData ?? entry.inline_data;
-    const data = inline && "data" in inline ? inline.data : undefined;
-    if (!inline || typeof data !== "string" || data.length === 0) continue;
-    const mimeType =
-      ("mimeType" in inline && inline.mimeType) ||
-      ("mime_type" in inline && inline.mime_type) ||
-      "image/png";
-    return { mimeType, bytes: Buffer.from(data, "base64") };
-  }
-  throw new AppError("The image service did not return an image.", 502);
+  return { mimeType: "image/png", bytes: Buffer.from(data, "base64") };
 }
 
 export class GeminiImageProvider implements ImageProvider {
@@ -91,33 +58,22 @@ export class GeminiImageProvider implements ImageProvider {
     if (!apiKey) {
       throw new AppError("GEMINI_API_KEY is not set.", 500);
     }
-    const model = previewModel();
-    const timeoutMs = 70_000;
-    const response = await this.fetchImpl(geminiGenerateUrl(model), {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": apiKey,
-      },
-      body: JSON.stringify(buildGeminiGenerateBody(request)),
-      signal: AbortSignal.timeout(timeoutMs),
+    void this.fetchImpl;
+    const ai = new GoogleGenAI({
+      apiKey,
+      httpOptions: { apiVersion: "v1beta" },
     });
-    const text = await response.text();
-    if (!response.ok) {
-      throw new AppError(`The image service failed (${response.status}).`, 502);
+    const interaction = await ai.interactions.create(buildGeminiGenerateBody(request));
+    const image = extractGeminiImage(interaction);
+    const { width, height } = await sharp(image.bytes).metadata();
+    if (!width || !height || width < 1700 || Math.abs(width / height - 0.75) > 0.01) {
+      throw new AppError("The image service returned an unexpected image size.", 502);
     }
-    let payload: unknown;
-    try {
-      payload = JSON.parse(text) as unknown;
-    } catch {
-      throw new AppError("The image service returned an unreadable response.", 502);
-    }
-    const image = extractGeminiImage(payload);
     return {
       mimeType: image.mimeType,
       bytes: image.bytes,
       provider: "gemini",
-      model,
+      model: previewModel(),
     };
   }
 }

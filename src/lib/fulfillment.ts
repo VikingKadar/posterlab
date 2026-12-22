@@ -18,14 +18,15 @@ export type FulfillmentResult =
 
 async function maybeSendOrderCompleted(job: PreviewJob): Promise<void> {
   if (job.checkout?.mode !== "stripe") return;
-  if (job.orderTracking?.sentAt) return;
+  if (job.orderTracking?.meta?.status === "sent" && job.orderTracking?.posthog?.status === "sent") return;
   const selection = job.checkout.selection;
   const style = getStyle(job.styleId);
   const quote = quoteOrder(selection, style?.name);
   const eventId = job.orderTracking?.purchaseEventId ?? newEventId();
   const origin = publicOrigin();
   const visitor = job.visitorId || job.sessionId;
-  await dispatchTrackingEvent({
+  const tracking = job.checkout.tracking ?? {};
+  const result = await dispatchTrackingEvent({
     event: "order_completed",
     eventId,
     distinctId: visitor,
@@ -39,9 +40,23 @@ async function maybeSendOrderCompleted(job: PreviewJob): Promise<void> {
       digital_bump: selection.digitalBump,
     },
     url: `${origin}/success?session_id=${encodeURIComponent(job.checkout.sessionId)}`,
-    userData: { email: job.shipping?.email, visitorId: visitor },
+    userData: {
+      email: job.shipping?.email,
+      visitorId: visitor,
+      ip: tracking.ip,
+      userAgent: tracking.userAgent,
+      fbp: tracking.fbp,
+      fbc: tracking.fbc,
+    },
   });
-  job.orderTracking = { purchaseEventId: eventId, sentAt: new Date().toISOString() };
+  const status = (value: "sent" | "failed" | "skipped"): { status: "sent" | "failed" | "skipped"; sentAt?: string } =>
+    value === "sent" ? { status: value, sentAt: new Date().toISOString() } : { status: value };
+  // Per-platform status: a failed Meta send never records "sent", and the retry is per platform.
+  job.orderTracking = {
+    purchaseEventId: eventId,
+    meta: status(result.meta),
+    posthog: status(result.posthog),
+  };
   await writeJob(job);
 }
 
@@ -64,10 +79,6 @@ export async function fulfillPaidPreview(input: {
     if (!job) return { ok: false, retry: false, error: "Unknown preview." };
     if (job.status !== "ready" || !job.preview || !job.originalPreview) {
       return { ok: false, retry: false, error: "The approved preview is not available." };
-    }
-    if (job.artelo) {
-      await maybeSendOrderCompleted(job);
-      return { ok: true, job, duplicate: true };
     }
 
     const selection = parseOrderSelection(job.checkout?.selection ?? {});
@@ -92,6 +103,14 @@ export async function fulfillPaidPreview(input: {
     job.fulfillmentError = undefined;
     job.updatedAt = nowIso;
     await writeJob(job);
+
+    // The sale is a fact even if Topaz or Artelo is down. Fire Meta Purchase + PostHog
+    // immediately and independently of the print pipeline, before any upscale/order work.
+    await maybeSendOrderCompleted(job);
+
+    if (job.artelo) {
+      return { ok: true, job, duplicate: true };
+    }
 
     try {
       const originalBytes = await readDataFile(job.originalPreview.relativePath);
@@ -151,7 +170,6 @@ export async function fulfillPaidPreview(input: {
       job.updatedAt = new Date().toISOString();
       await writeJob(job);
 
-      await maybeSendOrderCompleted(job);
       return { ok: true, job, duplicate: false };
     } catch (error) {
       const message = safeErrorMessage(error);

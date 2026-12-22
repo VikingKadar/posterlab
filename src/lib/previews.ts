@@ -9,6 +9,7 @@ import { getImageProvider } from "@/lib/providers";
 import {
   consumePreviewAttempt,
   getRateLimitStore,
+  refundPreviewAttempt,
   releaseAiBudget,
   reserveAiBudget,
   type RateLimitStore,
@@ -16,6 +17,7 @@ import {
 import { getStyle } from "@/lib/styles";
 import { readDataFile, writeDataFile } from "@/lib/storage";
 import { verifyTurnstile } from "@/lib/turnstile";
+import { normalizePhoto } from "@/server/photo";
 import type { ImageMimeType, PreviewJob } from "@/lib/types";
 import { extensionForMime, validateUpload } from "@/lib/uploads";
 
@@ -62,8 +64,11 @@ export async function startPreview(input: {
   const source = input.files[0]!;
   const detected = validateUpload(source.bytes);
   const convertedHeic = detected === "image/heic";
-  const mimeType: ImageMimeType = convertedHeic ? "image/jpeg" : detected;
-  const bytes = convertedHeic ? await convertHeicToJpeg(source.bytes) : source.bytes;
+  const decoded = convertedHeic ? await convertHeicToJpeg(source.bytes) : source.bytes;
+  // Bake EXIF orientation and strip ALL metadata (EXIF, GPS, XMP) before anything is stored or sent.
+  const normalized = await normalizePhoto(decoded);
+  const bytes = normalized.bytes;
+  const mimeType: ImageMimeType = "image/jpeg";
 
   const store = input.store ?? getRateLimitStore();
   const now = input.now ?? new Date();
@@ -89,6 +94,7 @@ export async function startPreview(input: {
       deleteAfter: unpurchasedDeleteAfter(now).toISOString(),
       sessionId: input.sessionId,
       visitorId: input.visitorId?.slice(0, 80),
+      clientIp: input.ip.slice(0, 64),
       styleId: style.id,
       status: "queued",
       uploads: [{ relativePath, mimeType, bytes: bytes.length }],
@@ -170,7 +176,7 @@ export async function processPreview(id: string): Promise<void> {
         label: style.name,
         prompt: style.prompt,
         images,
-        imageSize: "1K",
+        imageSize: "2K",
       });
       // Keep the unwatermarked generation privately for the post-purchase Topaz upscale.
       const originalPath = `originals/${job.id}.${originalExtension(generated.mimeType)}`;
@@ -208,6 +214,13 @@ export async function processPreview(id: string): Promise<void> {
       fresh.errorCode = error instanceof AppError ? error.code : undefined;
       fresh.updatedAt = new Date().toISOString();
       await writeJob(fresh);
+      // A failed generation never consumes a free preview. The daily AI budget is not refunded.
+      if (fresh.clientIp) {
+        await refundPreviewAttempt(getRateLimitStore(), {
+          sessionId: fresh.sessionId,
+          ip: fresh.clientIp,
+        }).catch(() => undefined);
+      }
     }
   });
 }

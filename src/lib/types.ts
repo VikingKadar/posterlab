@@ -40,6 +40,13 @@ export type PrintMeta = {
   processId?: string;
 };
 
+export type CheckoutTrackingContext = {
+  ip?: string;
+  userAgent?: string;
+  fbp?: string;
+  fbc?: string;
+};
+
 export type CheckoutRecord = {
   mode: "stripe" | "mock";
   sessionId: string;
@@ -47,6 +54,7 @@ export type CheckoutRecord = {
   eventId: string;
   selection: OrderSelection;
   amountCents: number;
+  tracking?: CheckoutTrackingContext;
 };
 
 export type PreviewJob = {
@@ -57,12 +65,13 @@ export type PreviewJob = {
   deleteAfter: string;
   sessionId: string;
   visitorId?: string;
+  clientIp?: string;
   styleId: string;
   status: JobStatus;
   error?: string;
   errorCode?: string;
   uploads: StoredFile[];
-  /** Original, unwatermarked 1K generation. Private; used by Topaz after purchase. */
+  /** Original, unwatermarked 2K generation. Private; used by Topaz after purchase. */
   originalPreview?: StoredFile;
   /** Watermarked JPEG shown before payment (<= 800px). */
   preview?: StoredFile;
@@ -83,7 +92,8 @@ export type PreviewJob = {
   artelo?: ArteloOrderRecord;
   orderTracking?: {
     purchaseEventId?: string;
-    sentAt?: string;
+    meta?: { status: "sent" | "failed" | "skipped"; sentAt?: string };
+    posthog?: { status: "sent" | "failed" | "skipped"; sentAt?: string };
   };
 };
 
