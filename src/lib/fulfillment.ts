@@ -4,21 +4,24 @@ import { safeErrorMessage } from "@/lib/errors";
 import { buildGiftRevealPdf } from "@/lib/gift-reveal";
 import { posterlabOrderId } from "@/lib/ids";
 import { readJob, withJobLock, writeJob } from "@/lib/jobs";
-import { parseOrderSelection, PRODUCT, quoteOrder } from "@/lib/product";
+import { parseOrderSelection, PRODUCT, quoteOrder, type OrderSelection } from "@/lib/product";
 import { signedPrintUrl } from "@/lib/signed-url";
 import { readDataFile, writeDataFile } from "@/lib/storage";
 import { getStyle } from "@/lib/styles";
 import { upscaleApprovedPreview } from "@/lib/topaz";
-import { dispatchTrackingEvent, newEventId } from "@/lib/tracking";
+import { newEventId, sendMetaCapi, sendPostHog, type TrackingProperties } from "@/lib/tracking";
 import type { PreviewJob, ShippingAddress } from "@/lib/types";
 
 export type FulfillmentResult =
   | { ok: true; job: PreviewJob; duplicate: boolean }
   | { ok: false; retry: boolean; error: string };
 
+function trackingStatus(value: "sent" | "failed" | "skipped"): { status: "sent" | "failed" | "skipped"; sentAt?: string } {
+  return value === "sent" ? { status: value, sentAt: new Date().toISOString() } : { status: value };
+}
+
 async function maybeSendOrderCompleted(job: PreviewJob): Promise<void> {
   if (job.checkout?.mode !== "stripe") return;
-  if (job.orderTracking?.meta?.status === "sent" && job.orderTracking?.posthog?.status === "sent") return;
   const selection = job.checkout.selection;
   const style = getStyle(job.styleId);
   const quote = quoteOrder(selection, style?.name);
@@ -26,36 +29,51 @@ async function maybeSendOrderCompleted(job: PreviewJob): Promise<void> {
   const origin = publicOrigin();
   const visitor = job.visitorId || job.sessionId;
   const tracking = job.checkout.tracking ?? {};
-  const result = await dispatchTrackingEvent({
-    event: "order_completed",
-    eventId,
-    distinctId: visitor,
-    properties: {
-      value: quote.valueDollars,
-      currency: "USD",
-      order_id: posterlabOrderId(job.id),
-      style: job.styleId,
-      frame: selection.frame,
-      pack: selection.pack,
-      digital_bump: selection.digitalBump,
-    },
-    url: `${origin}/success?session_id=${encodeURIComponent(job.checkout.sessionId)}`,
-    userData: {
-      email: job.shipping?.email,
-      visitorId: visitor,
-      ip: tracking.ip,
-      userAgent: tracking.userAgent,
-      fbp: tracking.fbp,
-      fbc: tracking.fbc,
-    },
-  });
-  const status = (value: "sent" | "failed" | "skipped"): { status: "sent" | "failed" | "skipped"; sentAt?: string } =>
-    value === "sent" ? { status: value, sentAt: new Date().toISOString() } : { status: value };
-  // Per-platform status: a failed Meta send never records "sent", and the retry is per platform.
+
+  const properties: TrackingProperties = {
+    value: quote.valueDollars,
+    currency: "USD",
+    order_id: posterlabOrderId(job.id),
+    style: job.styleId,
+    frame: selection.frame,
+    pack: selection.pack,
+    digital_bump: selection.digitalBump,
+  };
+  const url = `${origin}/success?session_id=${encodeURIComponent(job.checkout.sessionId)}`;
+  const userData = {
+    email: job.shipping?.email,
+    visitorId: visitor,
+    ip: tracking.ip,
+    userAgent: tracking.userAgent,
+    fbp: tracking.fbp,
+    fbc: tracking.fbc,
+  };
+
+  // Only re-send what is not yet confirmed sent, so a Meta retry never duplicates PostHog and vice versa.
+  const metaNeedsSend = job.orderTracking?.meta?.status !== "sent";
+  const posthogNeedsSend = job.orderTracking?.posthog?.status !== "sent";
+
+  // Exclude Stripe test orders and $0 orders from live Meta CAPI unless a Test Events code is set.
+  const isTestOrder = job.checkout.sessionId.startsWith("cs_test_");
+  const isZeroOrder = quote.amountCents <= 0;
+  const skipMeta = (isTestOrder || isZeroOrder) && !process.env.META_CAPI_TEST_EVENT_CODE;
+
+  let meta = job.orderTracking?.meta?.status ?? "skipped";
+  let posthog = job.orderTracking?.posthog?.status ?? "skipped";
+
+  if (metaNeedsSend && !skipMeta) {
+    meta = await sendMetaCapi({ event: "order_completed", eventId, distinctId: visitor, properties, url, userData });
+  } else if (skipMeta) {
+    meta = "skipped";
+  }
+  if (posthogNeedsSend) {
+    posthog = await sendPostHog({ event: "order_completed", eventId, distinctId: visitor, properties, url, userData });
+  }
+
   job.orderTracking = {
     purchaseEventId: eventId,
-    meta: status(result.meta),
-    posthog: status(result.posthog),
+    meta: trackingStatus(meta),
+    posthog: trackingStatus(posthog),
   };
   await writeJob(job);
 }
@@ -73,6 +91,9 @@ export async function fulfillPaidPreview(input: {
   shipping: ShippingAddress;
   paidAt?: string;
   checkoutMode: "stripe" | "mock";
+  /** The verified paid selection from Stripe metadata (trusted, never the open tab). */
+  selection?: OrderSelection;
+  amountCents?: number;
 }): Promise<FulfillmentResult> {
   return withJobLock(input.previewId, async () => {
     const job = await readJob(input.previewId);
@@ -81,22 +102,58 @@ export async function fulfillPaidPreview(input: {
       return { ok: false, retry: false, error: "The approved preview is not available." };
     }
 
-    const selection = parseOrderSelection(job.checkout?.selection ?? {});
     const style = getStyle(job.styleId);
     if (!style) return { ok: false, retry: false, error: "That style is no longer available." };
-    const quote = quoteOrder(selection, style.name);
+
+    const paidSelection = input.selection ?? parseOrderSelection(job.checkout?.selection ?? {});
+    const paidAmountCents = input.amountCents ?? quoteOrder(paidSelection, style.name).amountCents;
     const nowIso = new Date().toISOString();
     const paidAt = job.paidAt ?? input.paidAt ?? nowIso;
-    job.paidAt = paidAt;
-    job.shipping = input.shipping;
-    if (!job.checkout) {
+    const paidSessions = job.paidSessions ?? [];
+    const thisPaid = paidSessions.find((paid) => paid.sessionId === input.stripeSessionId);
+
+    // Case A: a second, DIFFERENT session was paid for an already-paid preview. Never drop it
+    // silently and never auto-print twice — store it and flag it for a human to refund or fulfil.
+    if (job.paidAt && !thisPaid) {
+      job.paidSessions = [
+        ...paidSessions,
+        { sessionId: input.stripeSessionId, selection: paidSelection, amountCents: paidAmountCents, paidAt, needsReview: true },
+      ];
+      job.needsReview = true;
+      job.updatedAt = nowIso;
+      console.error(
+        `[fulfill] second paid session ${input.stripeSessionId} for already-paid preview ${input.previewId}; needs review (not auto-printed).`,
+      );
+      await writeJob(job);
+      return { ok: true, job, duplicate: true };
+    }
+
+    // Case B: already fully ordered (duplicate webhook of the same session). Do not corrupt
+    // fulfillmentStatus; just make sure tracking is complete and status is ordered.
+    if (job.artelo) {
+      await maybeSendOrderCompleted(job);
+      if (job.fulfillmentStatus !== "ordered") {
+        job.fulfillmentStatus = "ordered";
+        job.updatedAt = nowIso;
+        await writeJob(job);
+      }
+      return { ok: true, job, duplicate: true };
+    }
+
+    // Case C: first payment, or resuming an incomplete paid fulfilment.
+    const isFirstPayment = !job.paidAt;
+    if (isFirstPayment) {
+      job.paidAt = paidAt;
+      job.shipping = input.shipping;
+      job.paidSessions = [{ sessionId: input.stripeSessionId, selection: paidSelection, amountCents: paidAmountCents, paidAt }];
       job.checkout = {
         mode: input.checkoutMode,
         sessionId: input.stripeSessionId,
-        url: "",
-        eventId: "",
-        selection,
-        amountCents: quote.amountCents,
+        url: job.checkout?.url ?? "",
+        eventId: job.checkout?.eventId ?? "",
+        selection: paidSelection,
+        amountCents: paidAmountCents,
+        tracking: job.checkout?.tracking,
       };
     }
     job.fulfillmentStatus = "generating";
@@ -108,10 +165,6 @@ export async function fulfillPaidPreview(input: {
     // immediately and independently of the print pipeline, before any upscale/order work.
     await maybeSendOrderCompleted(job);
 
-    if (job.artelo) {
-      return { ok: true, job, duplicate: true };
-    }
-
     try {
       const originalBytes = await readDataFile(job.originalPreview.relativePath);
       const orderId = posterlabOrderId(job.id);
@@ -120,7 +173,7 @@ export async function fulfillPaidPreview(input: {
       if (!job.giftReveal) {
         const pdf = await buildGiftRevealPdf({
           styleName: style.name,
-          frame: selection.frame,
+          frame: paidSelection.frame,
           previewBytes: originalBytes,
           variant: "sneak",
           deliveryWindowDates: process.env.GIFT_REVEAL_DELIVERY_WINDOW_DATES || undefined,
@@ -159,7 +212,7 @@ export async function fulfillPaidPreview(input: {
         shipping: input.shipping,
         artworkUrl,
         isTestOrder: true,
-        selection,
+        selection: paidSelection,
         styleName: style.name,
       });
       const artelo = await createArteloOrder(body);

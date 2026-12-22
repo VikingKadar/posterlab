@@ -114,6 +114,7 @@ export async function createCheckoutForPreview(input: {
   }
 
   const eventId = newEventId();
+  const previousStripeSessionId = job.checkout?.mode === "stripe" ? job.checkout.sessionId : undefined;
   job.checkout = {
     mode: "mock",
     sessionId: `mock_cs_${job.id}`,
@@ -129,6 +130,15 @@ export async function createCheckoutForPreview(input: {
     assertStripeKeyIsTest(secret);
     if (secret.startsWith("sk_live_")) assertLiveReady(process.env);
     const stripe = new Stripe(secret);
+    // When the customer changes frame/pack/digital, close the previous open session so an
+    // older tab cannot later check out against a stale order. Ignore already-expired/paid.
+    if (previousStripeSessionId) {
+      try {
+        await stripe.checkout.sessions.expire(previousStripeSessionId);
+      } catch {
+        // already expired or completed — nothing to close
+      }
+    }
     const metadata = stripeMetadata(job, eventId, quote.amountCents, attribution);
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
@@ -253,9 +263,8 @@ export async function onCheckoutCompleted(session: Stripe.Checkout.Session): Pro
   if (session.amount_total !== quote.amountCents || (session.currency ?? "").toLowerCase() !== "usd") {
     return { ok: false, retry: false, error: "Checkout amount does not match the locked Posterlab price." };
   }
-  if (!selectionEquals(selection, job.checkout.selection)) {
-    return { ok: false, retry: false, error: "Checkout selection does not match the saved selection." };
-  }
+  // Do NOT reject against the saved open-checkout selection: the customer may have paid an
+  // older tab before opening a newer one. Trust the verified Stripe session's own metadata.
 
   const shippingDetails = session.collected_information?.shipping_details;
   let shipping;
@@ -277,5 +286,7 @@ export async function onCheckoutCompleted(session: Stripe.Checkout.Session): Pro
     shipping,
     checkoutMode: "stripe",
     paidAt: new Date().toISOString(),
+    selection,
+    amountCents: quote.amountCents,
   });
 }

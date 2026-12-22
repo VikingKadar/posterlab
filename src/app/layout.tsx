@@ -6,11 +6,13 @@ import { TestBanner } from "@/components/test-banner";
 import { allowIndexing, integrationStatus } from "@/lib/env";
 import { instrumentSans, newsreader } from "@/lib/fonts";
 import { copy } from "@/lib/copy";
+import { siteUrl } from "@/lib/seo";
 import "./globals.css";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl()),
   title: {
     default: "Posterlab — Their favorite face, framed for Valentine's.",
     template: "%s · Posterlab",
@@ -34,7 +36,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         </a>
         <Analytics
           metaPixelId={process.env.NEXT_PUBLIC_META_PIXEL_ID ?? ""}
-          posthogKey={process.env.NEXT_PUBLIC_POSTHOG_KEY ?? process.env.POSTHOG_API_KEY ?? ""}
+          posthogKey={process.env.NEXT_PUBLIC_POSTHOG_KEY ?? ""}
         />
         <TestBanner status={integrationStatus()} />
         <SiteHeader />

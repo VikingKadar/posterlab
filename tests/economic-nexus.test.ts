@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeNexusLevel, evaluateNexus, type NexusRule } from "@/server/economic-nexus";
+import { computeNexusLevel, evaluateNexus, ruleForState, type NexusRule } from "@/server/economic-nexus";
 
 const cents = (usd: number): number => Math.round(usd * 100);
 
@@ -46,6 +46,44 @@ describe("economic nexus early warning", () => {
     );
     expect(alerts).toEqual([
       { jurisdiction: "FL", ruleVersion: "2026-12-22", dimension: "revenue", level: "WATCH75", observed: cents(90_000), threshold: cents(100_000) },
+    ]);
+  });
+
+  it("emits only a revenue alert when revenue hits 75% on a dual-limb state with few orders", () => {
+    const alerts = evaluateNexus([NY], { NY: { observedCents: cents(375_000), observedCount: 10 } });
+    expect(alerts).toEqual([
+      { jurisdiction: "NY", ruleVersion: "2026-12-22", dimension: "revenue", level: "WATCH75", observed: cents(375_000), threshold: cents(500_000) },
+    ]);
+  });
+
+  it("ships the versioned per-state rule table", () => {
+    const ca = ruleForState("CA")!;
+    expect(ca.thresholdCents).toBe(cents(500_000));
+    expect(ca.thresholdCount).toBeUndefined();
+
+    const ny = ruleForState("NY")!;
+    expect(ny.thresholdCount).toBe(101);
+    expect(ny.operator).toBe("AND");
+
+    const fl = ruleForState("FL")!;
+    expect(fl.thresholdCount).toBeUndefined();
+    expect(fl.thresholdCents).toBe(cents(100_000));
+
+    const nj = ruleForState("NJ")!;
+    expect(nj.operator).toBe("OR");
+    expect(nj.thresholdCount).toBe(200);
+  });
+
+  it("a 200-order OR state crosses on transactions alone and warns at 150", () => {
+    const nj = ruleForState("NJ")!;
+    expect(computeNexusLevel(nj, { jurisdiction: "NJ", ruleVersion: "2026-12-22", observedCents: 0, observedCount: 200 })).toBe("THRESHOLD_REVIEW");
+    expect(computeNexusLevel(nj, { jurisdiction: "NJ", ruleVersion: "2026-12-22", observedCents: 0, observedCount: 150 })).toBe("WATCH75");
+  });
+
+  it("returns DATA_GAP for an observed state with no verified rule", () => {
+    const alerts = evaluateNexus([], { XX: { observedCents: cents(1_000_000) } });
+    expect(alerts).toEqual([
+      { jurisdiction: "XX", ruleVersion: "unverified", dimension: "revenue", level: "DATA_GAP", observed: null, threshold: 0 },
     ]);
   });
 });

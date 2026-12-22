@@ -67,6 +67,8 @@ export async function findJobByCheckoutSession(sessionId: string): Promise<Previ
   if (!sessionId || sessionId.length > 200) return null;
   for (const job of await listJobs()) {
     if (job.checkout?.sessionId === sessionId) return job;
+    // A paid older tab is recorded even when a newer open session exists.
+    if (job.paidSessions?.some((paid) => paid.sessionId === sessionId)) return job;
   }
   return null;
 }

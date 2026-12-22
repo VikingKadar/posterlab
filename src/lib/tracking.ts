@@ -6,6 +6,7 @@ import {
   type Attribution,
   type TrackingEventName,
 } from "@/lib/tracking-events";
+import { stripQuery } from "@/server/meta-capi";
 
 export type TrackingPropertyValue = string | number | boolean | string[] | number[];
 export type TrackingProperties = Record<string, TrackingPropertyValue>;
@@ -180,7 +181,7 @@ export function buildMetaCapiPayload(input: {
         event_time: Math.floor((input.timestampMs ?? Date.now()) / 1000),
         event_id: input.eventId,
         action_source: "website",
-        event_source_url: input.url ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
+        event_source_url: stripQuery(input.url ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"),
         user_data: buildMetaUserData(input.userData),
         custom_data: { ...(input.properties ?? {}), event_id: input.eventId },
       },

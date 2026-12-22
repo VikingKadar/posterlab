@@ -5,7 +5,7 @@ import sharp from "sharp";
 import type Stripe from "stripe";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildArteloCreateOrder } from "@/lib/artelo";
-import { readJob, writeJob } from "@/lib/jobs";
+import { findJobByCheckoutSession, readJob, writeJob } from "@/lib/jobs";
 import { processPreview, startPreview } from "@/lib/previews";
 import { MemoryRateLimitStore, setRateLimitStoreForTests } from "@/lib/rate-limit";
 import { onCheckoutCompleted } from "@/lib/stripe-checkout";
@@ -157,5 +157,94 @@ describe("PR #3 fixes, proven against the previously failing repro", () => {
       selection: { frame: "black", pack: "single", digitalBump: false },
     });
     expect(ok.customerAddress.email).toBe("a@b.co");
+  });
+
+  it("C2: a paid older tab records its own selection even when a newer tab changed it", async () => {
+    const id = await ready();
+    // Tab 2 opened $114 (single + digital), then Tab 1 ($99) completes.
+    const job = (await readJob(id))!;
+    job.checkout = {
+      mode: "stripe",
+      sessionId: "cs_NEW",
+      url: "https://x",
+      eventId: "e2",
+      selection: { frame: "black", pack: "single", digitalBump: true },
+      amountCents: 11400,
+    } as never;
+    await writeJob(job);
+    const r = await onCheckoutCompleted(paid(id, "cs_OLD"));
+    expect(r.ok).toBe(true);
+    const after = (await readJob(id))!;
+    expect(after.checkout!.selection).toEqual({ frame: "black", pack: "single", digitalBump: false });
+    expect(after.checkout!.sessionId).toBe("cs_OLD");
+    expect(await findJobByCheckoutSession("cs_OLD")).not.toBeNull();
+  });
+
+  it("C3: a second different paid session is stored as needs_review, never printed twice", async () => {
+    const id = await ready();
+    await withStripe(id, "cs_1");
+    expect((await onCheckoutCompleted(paid(id, "cs_1"))).ok).toBe(true);
+    const paid2 = {
+      ...paid(id, "cs_2"),
+      amount_total: 11400,
+      metadata: { preview_id: id, frame: "black", pack: "single", digital_bump: "true" },
+    } as unknown as Stripe.Checkout.Session;
+    expect((await onCheckoutCompleted(paid2)).ok).toBe(true);
+    const job = (await readJob(id))!;
+    expect(job.needsReview).toBe(true);
+    expect(job.paidSessions).toHaveLength(2);
+  });
+
+  it("G: a duplicate webhook on an ordered job keeps fulfillmentStatus ordered", async () => {
+    const id = await ready();
+    await withStripe(id, "cs_1");
+    expect((await onCheckoutCompleted(paid(id, "cs_1"))).ok).toBe(true);
+    const r2 = await onCheckoutCompleted(paid(id, "cs_1"));
+    expect(r2.ok && r2.duplicate).toBe(true);
+    expect((await readJob(id))!.fulfillmentStatus).toBe("ordered");
+  });
+
+  it("G2: a Meta-only retry never re-sends PostHog", async () => {
+    vi.stubEnv("POSTHOG_API_KEY", "phc_test");
+    vi.stubEnv("META_PIXEL_ID", "1");
+    vi.stubEnv("META_CAPI_ACCESS_TOKEN", "t");
+    const posthogCalls: string[] = [];
+    const metaCalls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (u: string) => {
+        const url = String(u);
+        if (url.includes("posthog")) posthogCalls.push(url);
+        if (url.includes("graph.facebook")) metaCalls.push(url);
+        return new Response("{}", { status: url.includes("graph.facebook") ? 500 : 200 });
+      }),
+    );
+    const id = await ready();
+    await withStripe(id, "cs_1");
+    await onCheckoutCompleted(paid(id, "cs_1"));
+    expect(posthogCalls).toHaveLength(1);
+    expect(metaCalls).toHaveLength(1);
+    await onCheckoutCompleted(paid(id, "cs_1"));
+    expect(posthogCalls).toHaveLength(1); // PostHog not duplicated
+    expect(metaCalls).toHaveLength(2); // Meta retried
+  });
+
+  it("G3: a cs_test_ order skips Meta CAPI without a test event code", async () => {
+    vi.stubEnv("POSTHOG_API_KEY", "phc_test");
+    vi.stubEnv("META_PIXEL_ID", "1");
+    vi.stubEnv("META_CAPI_ACCESS_TOKEN", "t");
+    const metaCalls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (u: string) => {
+        if (String(u).includes("graph.facebook")) metaCalls.push(String(u));
+        return new Response("{}", { status: 200 });
+      }),
+    );
+    const id = await ready();
+    await withStripe(id, "cs_test_123");
+    await onCheckoutCompleted(paid(id, "cs_test_123"));
+    expect(metaCalls).toHaveLength(0);
+    expect((await readJob(id))!.orderTracking?.meta?.status).toBe("skipped");
   });
 });

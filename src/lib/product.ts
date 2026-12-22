@@ -60,7 +60,7 @@ export const PRODUCT = {
   printWidth: 3675,
   printHeight: 4875,
   printDpi: 300,
-  maxUploadBytes: 10 * 1024 * 1024,
+  maxUploadBytes: 4 * 1024 * 1024,
   artelo: {
     catalogProductId: "IndividualArtPrint" as const,
     orientation: "Vertical" as const,

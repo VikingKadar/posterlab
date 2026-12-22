@@ -13,11 +13,15 @@ import {
 export function LandingPage({ slug, content }: { slug: LandingSlug; content: LandingContent }) {
   const styleId = landingStyleId(slug);
   const ctaHref = styleId ? `/create?style=${styleId}` : "/create";
-  const breadcrumb = content.breadcrumb ?? [content.h1];
+  const breadcrumb = (content.breadcrumb ?? [content.h1]).map((name, index, all) => {
+    if (index === 0) return { name, path: "/" };
+    if (index === all.length - 1) return { name, path: content.path };
+    return { name }; // intermediate items have no distinct URL in this build
+  });
 
   return (
     <main className="mx-auto max-w-3xl px-5 py-10">
-      <JsonLd data={breadcrumbJsonLd(breadcrumb, content.path)} />
+      <JsonLd data={breadcrumbJsonLd(breadcrumb)} />
       <JsonLd data={productJsonLd("99", content.meta_description)} />
       {content.faq?.length ? <JsonLd data={faqJsonLd(content.faq)} /> : null}
 

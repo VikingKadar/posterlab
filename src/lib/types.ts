@@ -57,6 +57,15 @@ export type CheckoutRecord = {
   tracking?: CheckoutTrackingContext;
 };
 
+export type PaidSession = {
+  sessionId: string;
+  selection: OrderSelection;
+  amountCents: number;
+  paidAt: string;
+  /** True when a second, different session was paid for an already-paid preview. */
+  needsReview?: boolean;
+};
+
 export type PreviewJob = {
   id: string;
   createdAt: string;
@@ -90,6 +99,10 @@ export type PreviewJob = {
   fulfillmentError?: string;
   giftReveal?: StoredFile;
   artelo?: ArteloOrderRecord;
+  /** Every distinct paid Stripe session (older-tab and second-charge safety). */
+  paidSessions?: PaidSession[];
+  /** True when more than one session was paid for the same preview and a human must reconcile. */
+  needsReview?: boolean;
   orderTracking?: {
     purchaseEventId?: string;
     meta?: { status: "sent" | "failed" | "skipped"; sentAt?: string };

@@ -5,13 +5,17 @@ function signingSecret(): string {
   const configured = process.env.PRINT_URL_SIGNING_SECRET;
   if (configured) return configured;
   if (process.env.NODE_ENV === "test") return "posterlab-test-print-signing-secret";
-  return process.env.STRIPE_WEBHOOK_SECRET || "posterlab-local-print-signing-secret";
+  if (process.env.NODE_ENV === "production") {
+    throw new AppError("PRINT_URL_SIGNING_SECRET must be set in production.", 500, "PRINT_URL_SIGNING_SECRET_MISSING");
+  }
+  return "posterlab-local-print-signing-secret";
 }
 
 export function printUrlTtlSeconds(): number {
-  const parsed = Number(process.env.PRINT_URL_TTL_SECONDS || 900);
-  if (!Number.isFinite(parsed) || parsed < 60) return 900;
-  return Math.floor(parsed);
+  const raw = process.env.PRINT_URL_TTL_SECONDS;
+  const parsed = raw === undefined ? 604800 : Number(raw);
+  if (!Number.isFinite(parsed)) return 604800;
+  return Math.max(3600, Math.floor(parsed));
 }
 
 export function printSignature(jobId: string, expires: number): string {

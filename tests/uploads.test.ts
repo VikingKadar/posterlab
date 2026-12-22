@@ -30,13 +30,13 @@ describe("uploads", () => {
     expect(jpeg.length).toBeGreaterThan(1000);
   });
 
-  it("rejects other types, empty files, and files over 10 MB", () => {
+  it("rejects other types, empty files, and files over 4 MB", () => {
     expect(() => validateUpload(bytes(0x47, 0x49, 0x46, 0x38))).toThrow(AppError);
     expect(() => validateUpload(new Uint8Array())).toThrow(/empty/);
-    const huge = new Uint8Array(10 * 1024 * 1024 + 1);
+    const huge = new Uint8Array(4 * 1024 * 1024 + 1);
     huge[0] = 0xff;
     huge[1] = 0xd8;
     huge[2] = 0xff;
-    expect(() => validateUpload(huge)).toThrow(/10 MB/);
+    expect(() => validateUpload(huge)).toThrow(/4 MB/);
   });
 });

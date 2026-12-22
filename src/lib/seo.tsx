@@ -95,17 +95,16 @@ export function productJsonLd(priceUsd = "99", description?: string) {
   };
 }
 
-export function breadcrumbJsonLd(items: string[], currentPath: string) {
+export function breadcrumbJsonLd(items: { name: string; path?: string }[]) {
   const base = siteUrl();
   return {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
-    itemListElement: items.map((name, index) => ({
-      "@type": "ListItem",
-      position: index + 1,
-      name,
-      item: index === 0 ? `${base}/` : `${base}${currentPath}`,
-    })),
+    itemListElement: items.map((item, index) => {
+      const entry: Record<string, unknown> = { "@type": "ListItem", position: index + 1, name: item.name };
+      if (item.path) entry.item = `${base}${item.path}`;
+      return entry;
+    }),
   };
 }
 

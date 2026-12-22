@@ -25,9 +25,7 @@ export async function POST(request: Request) {
       turnstileToken: typeof turnstileToken === "string" ? turnstileToken : undefined,
       files: [{ bytes: photo }],
     });
-    after(() => {
-      void processPreview(created.id);
-    });
+    after(() => processPreview(created.id));
     return NextResponse.json(created, { status: 202 });
   } catch (error) {
     return jsonError(error);

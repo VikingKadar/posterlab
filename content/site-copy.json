@@ -6,7 +6,7 @@
     "source_of_truth": "docs/MASTERPLAN.md v2.1",
     "notes": "Paste-ready strings for the Next.js site. Keys are stable; values are final copy. {{PLACEHOLDERS}} must be filled from real data. Never ship a placeholder as live text. Conditional strings are marked with a _condition key: ship them only when the condition is true.",
     "global_claim_checks": {
-      "wood_frame": "Every frame-material string depends on Artelo confirming the 12×16\" Black and Natural Oak frames. If veneer/MDF/composite: keep the generic 'Wood Frame' wording everywhere.",
+      "solid_wood": "Every 'solid wood' string depends on Artelo confirming the 12×16\" Black and Natural Oak frames are solid wood. If veneer/MDF/composite: replace 'Solid Wood Frame' with 'Wood Frame' everywhere.",
       "paper_claim": "LOCKED v2.4 FTC RULE: Artelo MattePoster (195 gsm) is non-archive-rated. Always write 'matte gallery paper' or '195 gsm matte poster paper'. Never write 'museum-grade'.",
       "oil_painting": "Never call the product an 'oil painting'. Always 'oil-painting style'.",
       "twenty_seconds": "'About 20 seconds' only if p90 generation_ms + upload stays under ~20s. Otherwise use 'in seconds' or the real number."
