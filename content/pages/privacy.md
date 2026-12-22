@@ -11,11 +11,12 @@ review_notes:
   - "Meta Pixel: Posterlab and Meta are joint controllers for collection and transmission (CJEU Fashion ID). Accept Meta's Controller Addendum in Business Manager."
   - "Keep the session-recording sentence only if PostHog masks inputs and the upload/preview elements."
   - "Signed DPAs (GDPR Art. 28) needed with every provider in the table; check DPF certification or SCCs per US provider."
+  - "Governing law and disputes: a Swedish AB selling to US consumers. The lawyer decides the governing-law wording."
 ---
 
 # Privacy Policy
 
-**Effective date:** {{EFFECTIVE_DATE}}
+**Effective date:** December 22, 2026
 
 ## The short version
 
@@ -28,7 +29,7 @@ review_notes:
 
 ## Who we are
 
-Posterlab is run by **{{COMPANY_LEGAL_NAME}}** (org. no. {{ORG_NUMBER}}), {{COMPANY_POSTAL_ADDRESS}}, Sweden. We are the controller of your personal data. Contact us at **{{PRIVACY_EMAIL}}**.
+Posterlab is run by **PosterLab AB**, Fornuddsvägen 91, Sweden. We are the controller of your personal data. Contact us at **viking@posterlab.ai**.
 
 ## What we collect and why
 
@@ -38,18 +39,18 @@ Posterlab is run by **{{COMPANY_LEGAL_NAME}}** (org. no. {{ORG_NUMBER}}), {{COMP
 | **Your email address** (if you give it) | To send your preview link, order emails and, if you agree, reminders and offers | Our agreement with you · your consent for marketing | Until you unsubscribe, or as long as needed for your order |
 | **Order details:** name, shipping address, email, items, price | To print, ship and support your order | Performing our agreement with you | 7 years for accounting records, as Swedish bookkeeping law requires |
 | **Payment details** | To take payment. Stripe processes your card; we only see limited details, such as card brand and last four digits | Performing our agreement with you | As part of accounting records |
-| **Device and usage data:** pages viewed, clicks, approximate location, browser, ad and campaign parameters, session recordings | To understand how the site is used, fix problems and measure our ads | {{ANALYTICS_LEGAL_BASIS}} | {{ANALYTICS_RETENTION}} |
-| **Security data:** IP address, bot-check results | To prevent abuse and enforce the free-preview limit | Our legitimate interest in keeping the service safe | {{SECURITY_RETENTION}} |
+| **Device and usage data:** pages viewed, clicks, approximate location, browser, ad and campaign parameters, session recordings | To understand how the site is used, fix problems and measure our ads | our legitimate interest in understanding and improving our site (consent where the law requires it) | up to 12 months |
+| **Security data:** IP address, bot-check results | To prevent abuse and enforce the free-preview limit | Our legitimate interest in keeping the service safe | up to 30 days |
 
 ## Session recordings
 
-{{SESSION_RECORDING_SENTENCE}}
+We record anonymized site sessions to improve the site. All inputs are masked, and your photos and previews are never recorded.
 
 ## Your photo
 
 - We use it only to create, print and deliver your portrait, and to help you if something goes wrong with your order.
 - We never sell it, and we never use it in our ads or on our site without asking you first.
-- {{AI_TRAINING_SENTENCE}}
+- We send your photo to Google Gemini with storage turned off, and we do not use your photos to train AI models.
 - It's processed by the service providers that make your portrait possible: our image-generation provider, our upscaling provider and our print partner (see below).
 
 ## Who we share data with
@@ -59,7 +60,7 @@ We share personal data only with service providers that help us run Posterlab, u
 | Provider | What they do |
 |---|---|
 | Vercel | Website hosting |
-| {{DATABASE_PROVIDERS}} | Database and temporary storage |
+| Vercel Blob (private file storage) and Upstash Redis (order and job status) | Database and temporary storage |
 | Cloudflare | Bot protection |
 | Google | Image generation · Google Analytics and Tag Manager |
 | Topaz Labs | Upscaling your approved preview to print resolution |
@@ -75,7 +76,7 @@ We may also share data when the law requires it, or to protect our rights.
 
 We don't sell personal information for money. We do use Meta's advertising tools to measure our ads, which some US state privacy laws treat as "sharing" personal information for targeted advertising.
 
-You can opt out at any time with the **Your Privacy Choices** link in the footer. {{GPC_SENTENCE}}
+You can opt out at any time with the **Your Privacy Choices** link in the footer. You can opt out of ad measurement by emailing viking@posterlab.ai.
 
 When our site uses the Meta Pixel, Posterlab and Meta are jointly responsible for collecting that data and sending it to Meta. What Meta does with it afterwards is Meta's responsibility, described in Meta's own privacy policy.
 
@@ -100,7 +101,7 @@ Wherever you live, you can ask us to:
 
 If you live in a US state with its own privacy law, you can also opt out of the sale or sharing of your personal information and of targeted advertising. We won't treat you differently for using any of these rights.
 
-Email **{{PRIVACY_EMAIL}}** to make a request. We'll answer within one month. We may need to confirm your identity first.
+Email **viking@posterlab.ai** to make a request. We'll answer within one month. We may need to confirm your identity first.
 
 You can also complain to the Swedish Authority for Privacy Protection (IMY) at imy.se, or to your local data protection authority.
 
@@ -126,4 +127,4 @@ If we make important changes, we'll update the date at the top and, where approp
 
 ## Contact
 
-{{COMPANY_LEGAL_NAME}} · {{COMPANY_POSTAL_ADDRESS}}, Sweden · **{{PRIVACY_EMAIL}}**
+PosterLab AB · Fornuddsvägen 91, Sweden · **viking@posterlab.ai**

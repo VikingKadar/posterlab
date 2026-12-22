@@ -3,7 +3,7 @@ title: Terms of Service
 path: /terms
 status: DRAFT — have a lawyer review before publishing
 review_notes:
-  - "Governing law and disputes: a Swedish AB selling to US consumers. The lawyer decides {{GOVERNING_LAW_SECTION}}."
+  - "Governing law and disputes: a Swedish AB selling to US consumers. The lawyer decides the governing-law wording."
   - "Sales tax line depends on the accountant's answer on US sales tax and digital files."
   - "Usage rights for the portrait and digital file are written as a personal-use license and leave ownership aside on purpose. The lawyer should confirm."
   - "Policy choices in shipping-returns.md (cancellation window, lost packages, digital files) must match these terms."
@@ -12,9 +12,9 @@ review_notes:
 
 # Terms of Service
 
-**Effective date:** {{EFFECTIVE_DATE}}
+**Effective date:** December 22, 2026
 
-These terms apply when you use posterlab.ai or order from Posterlab. Posterlab is run by **{{COMPANY_LEGAL_NAME}}** (org. no. {{ORG_NUMBER}}), {{COMPANY_POSTAL_ADDRESS}}, Sweden ("we", "us"). By placing an order, you agree to these terms.
+These terms apply when you use posterlab.ai or order from Posterlab. Posterlab is run by **PosterLab AB**, Fornuddsvägen 91, Sweden ("we", "us"). By placing an order, you agree to these terms.
 
 ## 1. Who can order
 
@@ -41,7 +41,7 @@ You may use your portrait and any digital file you buy for personal, non-commerc
 ## 5. Prices and payment
 
 - Prices are in US dollars and include free shipping to US addresses.
-- {{SALES_TAX_SENTENCE}}
+- Any applicable US sales tax is calculated and shown at checkout.
 - Payment is processed securely by Stripe. Your order is confirmed when payment goes through.
 - We may change prices for future orders, but never for an order you've already placed.
 
@@ -49,8 +49,7 @@ You may use your portrait and any digital file you buy for personal, non-commerc
 
 - Every portrait is made to order after you pay. Printing and framing takes 2–3 business days in the USA.
 - Delivery times are estimates from our production partner and carriers. We'll do everything we can to meet them, but we can't control carrier delays.
-- If we can't ship your order within the time we stated, we'll email you before that time passes with a new shipping date and the option to cancel for a full, prompt refund.
-- Our Valentine's order-by date is based on those estimates. {{LATE_DELIVERY_SENTENCE}}
+- If we can't ship within the time we promised, we'll tell you and offer you a new date or a full refund.
 - Ownership of the physical portrait and the risk of loss pass to you when it's delivered.
 
 ## 7. Cancellations
@@ -59,7 +58,7 @@ You can cancel for a full refund within **1 hour** of placing your order. After 
 
 ## 8. Damage, defects and returns
 
-- If your portrait arrives damaged or misprinted, email a photo to **{{SUPPORT_EMAIL}}** within **14 days** of delivery and we'll send a replacement at no cost.
+- If your portrait arrives damaged or misprinted, email a photo to **viking@posterlab.ai** within **14 days** of delivery and we'll send a replacement at no cost.
 - Because every portrait is made to order from your photo, we don't accept returns or refunds for a change of mind.
 - Digital files can't be refunded once delivered. If a file is faulty, we'll fix it or send a new one.
 - Full details are on our [Shipping & Returns](/shipping-returns) page.
@@ -74,7 +73,7 @@ We stand behind our portraits as described in these terms. To the extent the law
 
 ## 11. Governing law and disputes
 
-{{GOVERNING_LAW_SECTION}}
+These terms are governed by Swedish law, without limiting any mandatory consumer protection you have in your home state. Disputes are handled by the Stockholm District Court (Stockholms tingsrätt), unless your local law gives you the right to bring a case in your local courts.
 
 ## 12. Changes to these terms
 
@@ -82,4 +81,4 @@ We may update these terms. The version in effect when you place an order applies
 
 ## 13. Contact
 
-{{COMPANY_LEGAL_NAME}} · {{COMPANY_POSTAL_ADDRESS}}, Sweden · **{{SUPPORT_EMAIL}}**
+PosterLab AB · Fornuddsvägen 91, Sweden · **viking@posterlab.ai**

@@ -1,7 +1,7 @@
 ---
 title: Shipping & Returns
 path: /shipping-returns
-status: draft (fill placeholders)
+status: draft
 proposals_need_ok:
   - "Digital files: no refund once delivered, fix or replace if faulty"
   - "Cancellations: full refund within 1 hour (match when the Artelo order is submitted)"
@@ -14,19 +14,17 @@ proposals_need_ok:
 
 | | |
 |---|---|
-| **Where we ship** | US addresses only: {{SHIPPING_REGIONS}} |
+| **Where we ship** | the United States only (all 50 states), free shipping with tracking |
 | **Shipping cost** | Free |
 | **Printing & framing** | 2–3 business days, in the USA |
-| **Delivery** | {{DELIVERY_WINDOW}} after your portrait ships |
+| **Delivery** | Each portrait is printed and framed to order in the USA. You'll see the estimated delivery date at checkout and get tracking by email when it ships. |
 | **Tracking** | Emailed as soon as it ships |
-| **Valentine's Day** | Order by **{{ORDER_BY_DATE}}** for delivery by February 14 |
+| **Valentine's Day** | Ordering for Valentine's Day? Email us before you order and we'll tell you whether it will arrive in time. |
 | **Damaged or misprinted** | Free replacement. Tell us within 14 days |
 
 ## Ordering for Valentine's Day
 
-Every portrait is printed and framed to order, so timing matters. Orders placed by **{{ORDER_BY_DATE}}** are scheduled to arrive by February 14, based on our production partner's and carriers' estimates.
-
-Ordering later? Every order comes with a printable **Gift Reveal** the moment you check out, so you have something to give on the day. The framed portrait follows.
+Every portrait is printed and framed to order, so timing matters. Ordering for Valentine's Day? Email us before you order and we'll tell you whether it will arrive in time. Every order comes with a printable Gift Reveal the moment you check out, so you have something to give on the day. The framed portrait follows.
 
 ## Tracking your order
 
@@ -37,7 +35,7 @@ You'll get an email with a tracking link when your portrait ships. You can also 
 If your frame or print arrives damaged, or the print has a defect:
 
 1. Take a photo of the damage, and of the box if it's damaged too.
-2. Email it to **{{SUPPORT_EMAIL}}** with your order number, within **14 days** of delivery.
+2. Email it to **viking@posterlab.ai** with your order number, within **14 days** of delivery.
 3. We'll send a replacement at no cost. No need to send the damaged one back.
 
 ## Returns
@@ -54,7 +52,7 @@ Production starts quickly. You can cancel for a full refund within **1 hour** of
 
 ## Wrong address
 
-Please double-check your shipping address at checkout. If you spot a mistake, email us within **{{ADDRESS_CHANGE_WINDOW}}** of ordering and we'll fix it before production starts.
+Please double-check your shipping address at checkout. If you spot a mistake, email us within **1 hour after you order** and we'll fix it before production starts.
 
 ## Lost packages
 
@@ -62,4 +60,4 @@ If your tracking hasn't moved for 5 business days, email us. We'll work with the
 
 ## Questions
 
-Email **{{SUPPORT_EMAIL}}**. We reply within {{REPLY_TIME}}.
+Email **viking@posterlab.ai**. We reply within 1–2 business days.
