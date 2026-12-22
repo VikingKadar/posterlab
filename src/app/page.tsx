@@ -14,15 +14,8 @@ export default function HomePage() {
 
   return (
     <main>
-      <section className="lg:grid lg:grid-cols-2 lg:items-center">
-        <WallFrame
-          src="/images/hero-royal.jpg"
-          alt="A black framed royal-style portrait of a golden retriever hanging on a warm gallery wall. Sample framed portrait."
-          frame="black"
-          width={160}
-          eager
-        />
-        <div className="px-5 pt-5 lg:px-16">
+      <section className="flex flex-col lg:grid lg:grid-cols-2 lg:items-center">
+        <div className="order-first px-5 pt-6 lg:order-last lg:px-16">
           <h1 className="font-serif text-h1 text-balance lg:text-h1-lg">{copy.hero.h1}</h1>
           <p className="mt-2 max-w-[60ch] text-umber">{copy.hero.subhead}</p>
           <p className="mt-3 flex items-baseline gap-2">
@@ -36,6 +29,15 @@ export default function HomePage() {
             {copy.hero.cta_primary}
           </Link>
           <AiDisclosure className="mt-2.5 lg:max-w-sm" />
+        </div>
+        <div className="order-last lg:order-first">
+          <WallFrame
+            src="/images/hero-royal.jpg"
+            alt="A black framed royal-style portrait of a golden retriever hanging on a warm gallery wall. Sample framed portrait."
+            frame="black"
+            width={160}
+            eager
+          />
         </div>
       </section>
 
