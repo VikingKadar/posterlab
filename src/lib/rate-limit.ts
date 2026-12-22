@@ -29,11 +29,11 @@ export class MemoryRateLimitStore implements RateLimitStore {
     return existing.count;
   }
 
-  async decrement(key: string, _windowSeconds: number): Promise<number> {
+  async decrement(key: string): Promise<number> {
     const time = this.now();
     const existing = this.buckets.get(key);
     if (!existing || existing.resetAt <= time) {
-      this.buckets.set(key, { count: 0, resetAt: time + _windowSeconds * 1000 });
+      this.buckets.set(key, { count: 0, resetAt: time + 60 * 60 * 24 * 1000 });
       return 0;
     }
     existing.count = Math.max(0, existing.count - 1);
@@ -76,7 +76,7 @@ export class UpstashRateLimitStore implements RateLimitStore {
     return total;
   }
 
-  async decrement(key: string, _windowSeconds: number): Promise<number> {
+  async decrement(key: string): Promise<number> {
     const raw = await this.command<string | number>(["DECR", key]);
     const total = Number(raw);
     if (!Number.isFinite(total)) throw new AppError("Preview limits are temporarily unavailable.", 503);
