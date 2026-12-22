@@ -23,11 +23,12 @@ type CheckoutResult = {
   error?: string;
 };
 
-export function PreviewView({ initial }: { initial: PublicPreview }) {
+export function PreviewView({ initial, recoveryUrl, recoveryValid }: { initial: PublicPreview; recoveryUrl: string; recoveryValid: boolean }) {
   const [preview, setPreview] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const [ordering, setOrdering] = useState(false);
   const [retrying, setRetrying] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [frame, setFrame] = useState<FrameId>(initial.orderSelection?.frame ?? "black");
   const [pack, setPack] = useState<PackId>(initial.orderSelection?.pack ?? "single");
   const [digitalBump, setDigitalBump] = useState(initial.orderSelection?.digitalBump ?? false);
@@ -37,6 +38,16 @@ export function PreviewView({ initial }: { initial: PublicPreview }) {
     () => quoteOrder({ frame, pack, digitalBump }, preview.styleName),
     [frame, pack, digitalBump, preview.styleName],
   );
+
+  async function copyRecoveryLink() {
+    try {
+      await navigator.clipboard.writeText(recoveryUrl);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // clipboard unavailable (permissions) — leave the button unchanged
+    }
+  }
 
   useEffect(() => {
     if (preview.status === "ready" || preview.status === "failed") return;
@@ -330,6 +341,19 @@ export function PreviewView({ initial }: { initial: PublicPreview }) {
           {error ? (
             <p className="mt-4 rounded-ui bg-white p-3 text-error" role="alert">
               {error}
+            </p>
+          ) : null}
+
+          <button
+            className="mt-4 inline-flex min-h-11 items-center rounded-ui border border-ink px-4 text-small font-medium text-ink"
+            type="button"
+            onClick={copyRecoveryLink}
+          >
+            {copied ? "Link copied" : "Copy link to return later (valid 72h)"}
+          </button>
+          {recoveryValid ? (
+            <p className="mt-2 text-small text-umber" role="status">
+              Your return link is valid.
             </p>
           ) : null}
         </section>

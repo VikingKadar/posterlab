@@ -96,8 +96,8 @@ describe("job store", () => {
   it("getJobStore returns LocalFs by default and throws in production without Redis", () => {
     expect(getJobStore()).toBeInstanceOf(LocalFsJobStore);
     setJobStoreForTests(null);
-    process.env.NODE_ENV = "production";
+    vi.stubEnv("NODE_ENV", "production");
     expect(() => getJobStore()).toThrow(/UPSTASH_REDIS_REST_URL/);
-    process.env.NODE_ENV = "test";
+    vi.stubEnv("NODE_ENV", "test");
   });
 });
