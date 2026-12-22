@@ -6,6 +6,8 @@ export type PaidOrder = {
   orderId: string; checkoutSessionId: string; previewId: string; paidAtUnix: number;
   steps: Partial<Record<StepName, { doneAt: string; result?: unknown }>>;
   topazProcessId?: string;
+  /** Set when the customer cancels within the 1-hour window, before Artelo submission. */
+  cancelledAt?: string;
 };
 export const STEPS = ["purchase_event", "gift_pdf", "upscale", "artelo"] as const;
 export type StepName = (typeof STEPS)[number];
@@ -16,6 +18,16 @@ const key = (id: string) => `order:${id}`;
 /** First delivery wins. Returns false for a duplicate webhook. No TTL: a paid order must not expire. */
 export async function recordPaidOrder(redis: RedisLike, order: Omit<PaidOrder, "steps">): Promise<boolean> {
   return Boolean(await redis.set(key(order.checkoutSessionId), { ...order, steps: {} }, { nx: true }));
+}
+
+/** Cancels a paid order before Artelo submission. Returns false if already submitted or unknown. */
+export async function cancelPaidOrder(redis: RedisLike, checkoutSessionId: string, cancelledAt = new Date().toISOString()): Promise<boolean> {
+  const order = await redis.get<PaidOrder>(key(checkoutSessionId));
+  if (!order) return false;
+  if (order.steps.artelo) return false; // already sent to Artelo, too late to cancel
+  order.cancelledAt = cancelledAt;
+  await redis.set(key(checkoutSessionId), order);
+  return true;
 }
 
 /**
@@ -31,6 +43,7 @@ export async function runFulfillment(redis: RedisLike, checkoutSessionId: string
     for (const step of STEPS) {
       if (order.steps[step]) continue;
       if (step === "artelo" && !order.steps.upscale) continue;
+      if (step === "artelo" && order.cancelledAt) continue; // cancelled: never submit to Artelo
       try {
         const result = await runners[step](order, async (patch) => { Object.assign(order, patch); await persist(); });
         order.steps[step] = { doneAt: new Date().toISOString(), ...(result === undefined ? {} : { result }) };
