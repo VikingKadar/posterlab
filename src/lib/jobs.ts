@@ -2,7 +2,7 @@ import { mkdir, readdir, readFile, rename, unlink, writeFile } from "node:fs/pro
 import path from "node:path";
 import { unpurchasedDeleteAfter, purchasedDeleteAfter } from "@/lib/env";
 import { getStyle, isStyleId } from "@/lib/styles";
-import { dataDir, resolveDataPath } from "@/lib/storage";
+import { dataDir, deleteDataFile, resolveDataPath } from "@/lib/storage";
 import { PRODUCT } from "@/lib/product";
 import type { PreviewJob, PublicPreview } from "@/lib/types";
 import { isJobId } from "@/lib/ids";
@@ -193,7 +193,9 @@ export async function purgeExpiredCustomerFiles(now = new Date()): Promise<{ job
     ].filter((value): value is string => Boolean(value));
 
     for (const relativePath of paths) {
-      if (await unlinkIfExists(relativePath)) files += 1;
+      // Object files (uploads, previews, prints, gifts) live in private object storage.
+      await deleteDataFile(relativePath).catch(() => undefined);
+      files += 1;
     }
     if (await unlinkIfExists(path.join("jobs", `${job.id}.json`))) jobs += 1;
   }
