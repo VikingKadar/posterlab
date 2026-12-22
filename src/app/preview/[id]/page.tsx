@@ -20,14 +20,14 @@ export default async function PreviewPage({
   const job = await readJob(id);
   if (!job) notFound();
 
-  // A recovery link is signed for a specific preview id; an invalid or mismatched token
-  // is ignored (the preview is still shown), a valid one simply restores the visitor.
-  const validRecovery = r ? verifyRecoveryToken(id, r) : false;
+  // A recovery link is signed for a specific preview id; an invalid or mismatched token is
+  // shown as expired/invalid, a valid one simply restores the visitor.
+  const invalidRecovery = Boolean(r && !verifyRecoveryToken(id, r));
   const recoveryUrl = buildRecoveryUrl(id, publicOrigin());
 
   return (
     <main>
-      <PreviewView initial={toPublicPreview(job)} recoveryUrl={recoveryUrl} recoveryValid={validRecovery} />
+      <PreviewView initial={toPublicPreview(job)} recoveryUrl={recoveryUrl} recoveryInvalid={invalidRecovery} />
     </main>
   );
 }

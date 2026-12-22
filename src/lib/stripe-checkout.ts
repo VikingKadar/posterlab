@@ -7,6 +7,7 @@ import { shippingFromStripeFields } from "@/lib/shipping";
 import { getStyle } from "@/lib/styles";
 import { dispatchTrackingEvent, newEventId } from "@/lib/tracking";
 import { sanitizeAttribution, type Attribution } from "@/lib/tracking-events";
+import type { ShippingAddress } from "@/lib/types";
 import { assertLiveReady } from "@/server/env-guard";
 
 export type CheckoutTrackingContext = {
@@ -302,5 +303,60 @@ export async function onCheckoutCompleted(session: Stripe.Checkout.Session): Pro
     paidAt: new Date().toISOString(),
     selection,
     amountCents: quote.amountCents,
+  });
+}
+
+/**
+ * Persists a verified paid Stripe session for the durable QStash path (no synchronous
+ * fulfillment). Acquires the job lock, re-reads fresh, and records paidAt/shipping/
+ * paidSessions/checkout/fulfillmentStatus. A second distinct paid session is marked
+ * needsReview and NOT enqueued; a duplicate of the same session is a no-op.
+ */
+export async function persistPaidSessionForDurableQueue(input: {
+  previewId: string;
+  sessionId: string;
+  shipping: ShippingAddress;
+  selection: OrderSelection;
+  amountCents: number;
+  paidAt: string;
+  paymentIntentId?: string | null;
+}): Promise<{ ok: boolean; enqueue: boolean; error?: string }> {
+  return withJobLock(input.previewId, async () => {
+    const job = await readJob(input.previewId);
+    if (!job) return { ok: false, enqueue: false, error: "Unknown preview." };
+    const paidSessions = job.paidSessions ?? [];
+    const thisPaid = paidSessions.find((paid) => paid.sessionId === input.sessionId);
+
+    if (job.paidAt && !thisPaid) {
+      job.paidSessions = [
+        ...paidSessions,
+        { sessionId: input.sessionId, selection: input.selection, amountCents: input.amountCents, paidAt: input.paidAt, needsReview: true },
+      ];
+      job.needsReview = true;
+      job.updatedAt = new Date().toISOString();
+      await writeJob(job);
+      return { ok: true, enqueue: false };
+    }
+    if (job.paidAt && thisPaid) {
+      return { ok: true, enqueue: false };
+    }
+
+    job.paidAt = input.paidAt;
+    job.shipping = input.shipping;
+    job.paymentIntentId = input.paymentIntentId ?? null;
+    job.paidSessions = [{ sessionId: input.sessionId, selection: input.selection, amountCents: input.amountCents, paidAt: input.paidAt }];
+    job.checkout = {
+      mode: "stripe",
+      sessionId: input.sessionId,
+      url: job.checkout?.url ?? "",
+      eventId: job.checkout?.eventId ?? "",
+      selection: input.selection,
+      amountCents: input.amountCents,
+      tracking: job.checkout?.tracking,
+    };
+    job.fulfillmentStatus = "generating";
+    job.updatedAt = new Date().toISOString();
+    await writeJob(job);
+    return { ok: true, enqueue: true };
   });
 }

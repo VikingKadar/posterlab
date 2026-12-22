@@ -5,7 +5,8 @@ import type Stripe from "stripe";
 import { publicOrigin } from "@/lib/env";
 import { posterlabOrderId } from "@/lib/ids";
 import { parseOrderSelection, quoteOrder } from "@/lib/product";
-import { constructStripeEvent, onCheckoutCompleted } from "@/lib/stripe-checkout";
+import { shippingFromStripeFields } from "@/lib/shipping";
+import { constructStripeEvent, onCheckoutCompleted, persistPaidSessionForDurableQueue } from "@/lib/stripe-checkout";
 import { recordPaidOrder } from "@/server/fulfillment-steps";
 import type { RedisLike } from "@/server/redis";
 
@@ -45,7 +46,6 @@ export async function POST(request: Request) {
   const previewId = meta.preview_id ?? meta.previewId;
   if (!previewId) return NextResponse.json({ error: "Checkout is missing a preview." }, { status: 400 });
 
-  // Validate the locked selection and amount before enqueuing or fulfilling.
   let selection;
   try {
     selection = parseOrderSelection({ frame: meta.frame, pack: meta.pack, digital_bump: meta.digital_bump });
@@ -57,13 +57,44 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Checkout amount does not match the locked Posterlab price." }, { status: 400 });
   }
 
-  if (durableQueueConfigured()) {
+  const shippingDetails = session.collected_information?.shipping_details;
+  let shipping;
+  try {
+    shipping = shippingFromStripeFields({
+      name: shippingDetails?.name || session.customer_details?.name,
+      email: session.customer_details?.email,
+      phone: session.customer_details?.phone,
+      address: shippingDetails?.address,
+    });
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Shipping address was incomplete." }, { status: 400 });
+  }
+
+  const useDurableQueue = durableQueueConfigured();
+  if (process.env.NODE_ENV === "production" && !useDurableQueue) {
+    return NextResponse.json({ error: "QSTASH_NOT_CONFIGURED" }, { status: 503 });
+  }
+
+  if (useDurableQueue) {
+    const persisted = await persistPaidSessionForDurableQueue({
+      previewId,
+      sessionId: session.id,
+      shipping,
+      selection,
+      amountCents,
+      paidAt: new Date().toISOString(),
+      paymentIntentId: typeof session.payment_intent === "string" ? session.payment_intent : null,
+    });
+    if (!persisted.ok) return NextResponse.json({ error: persisted.error }, { status: 500 });
+    if (!persisted.enqueue) return NextResponse.json({ received: true }); // second paid or duplicate: no print job
+
     const redis = Redis.fromEnv() as unknown as RedisLike;
     await recordPaidOrder(redis, {
       orderId: posterlabOrderId(previewId),
       checkoutSessionId: session.id,
       previewId,
       paidAtUnix: event.created,
+      paymentIntentId: typeof session.payment_intent === "string" ? session.payment_intent : null,
     });
     const qstash = new Client({ token: process.env.QSTASH_TOKEN! });
     await qstash.publishJSON({

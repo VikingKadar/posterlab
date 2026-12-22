@@ -1,32 +1,28 @@
-import { buildArteloCreateOrder, createArteloOrder, type ArteloCreateOrderRequest, type ArteloOrderResult } from "@/lib/artelo";
+import { buildArteloCreateOrder, createArteloOrder, type ArteloOrderResult } from "@/lib/artelo";
 import { sendOrderTracking } from "@/lib/fulfillment";
 import { buildGiftRevealPdf } from "@/lib/gift-reveal";
 import { posterlabOrderId } from "@/lib/ids";
 import { readJob, writeJob } from "@/lib/jobs";
-import { PRODUCT } from "@/lib/product";
+import { PRODUCT, quoteOrder } from "@/lib/product";
 import { signedPrintUrl } from "@/lib/signed-url";
 import { readDataFile, writeDataFile } from "@/lib/storage";
 import { getStyle } from "@/lib/styles";
 import { upscaleApprovedPreview, type UpscaleResult } from "@/lib/topaz";
-import type { PreviewJob } from "@/lib/types";
+import type { ArteloOrderRecord, PreviewJob } from "@/lib/types";
+import { ArteloClient, buildArteloOrder, type PrintAddress } from "@/server/artelo-client";
 import type { StepName, StepRunner } from "@/server/fulfillment-steps";
 
 export type FulfillmentRunnerDeps = {
   sendOrderTracking?: (job: PreviewJob) => Promise<void>;
   buildGiftPdf?: (input: { styleName: string; frame: "black" | "oak"; previewBytes: Buffer; orderNumber: string }) => Promise<Uint8Array>;
-  upscale?: (approved: Buffer) => Promise<UpscaleResult>;
-  createArtelo?: (body: ArteloCreateOrderRequest) => Promise<ArteloOrderResult>;
+  upscale?: (approved: Buffer, options?: { onSubmitted?: (processId: string) => Promise<void> }) => Promise<UpscaleResult>;
+  createArtelo?: (body: ReturnType<typeof buildArteloCreateOrder>) => Promise<ArteloOrderResult>;
   readJob?: (id: string) => Promise<PreviewJob | null>;
   writeJob?: (job: PreviewJob) => Promise<void>;
   readDataFile?: (key: string) => Promise<Buffer>;
   writeDataFile?: (key: string, bytes: Buffer) => Promise<void>;
 };
 
-/**
- * The four resumable QStash fulfilment steps. Each loads the approved preview job and
- * checkpoints its own result, so a retry never repeats a finished step or pays Topaz twice.
- * The `artelo` step is only run when phase === "artelo" (after the 1-hour cancel window).
- */
 export function createFulfillmentRunners(deps: FulfillmentRunnerDeps = {}): Record<StepName, StepRunner> {
   const read = deps.readJob ?? readJob;
   const write = deps.writeJob ?? writeJob;
@@ -35,7 +31,7 @@ export function createFulfillmentRunners(deps: FulfillmentRunnerDeps = {}): Reco
   const track = deps.sendOrderTracking ?? sendOrderTracking;
   const giftPdf = deps.buildGiftPdf ?? ((input) => buildGiftRevealPdf({ styleName: input.styleName, frame: input.frame, previewBytes: input.previewBytes, variant: "sneak", orderNumber: input.orderNumber }));
   const upscale = deps.upscale ?? upscaleApprovedPreview;
-  const artelo = deps.createArtelo ?? createArteloOrder;
+  const mockArtelo = deps.createArtelo ?? createArteloOrder;
 
   return {
     purchase_event: async (order) => {
@@ -61,9 +57,8 @@ export function createFulfillmentRunners(deps: FulfillmentRunnerDeps = {}): Reco
       if (!job) throw new Error("JOB_NOT_FOUND");
       if (job.print) return;
       const original = await readFile(job.originalPreview!.relativePath);
-      const result = await upscale(original);
-      // Persist topazProcessId BEFORE any later polling so a retry never pays twice.
-      await save({ topazProcessId: result.processId });
+      // Persist topazProcessId BEFORE polling so a retry never pays for a second Topaz job.
+      const result = await upscale(original, { onSubmitted: async (processId) => save({ topazProcessId: processId }) });
       const rel = `prints/${job.id}.jpg`;
       await writeFile(rel, result.bytes);
       job.print = { relativePath: rel, mimeType: "image/jpeg", bytes: result.bytes.length };
@@ -76,17 +71,43 @@ export function createFulfillmentRunners(deps: FulfillmentRunnerDeps = {}): Reco
       if (job.artelo) return;
       const style = getStyle(job.styleId);
       const selection = job.checkout?.selection ?? { frame: "black", pack: "single", digitalBump: false };
-      const body = buildArteloCreateOrder({
-        orderId: order.orderId,
-        createdAt: job.paidAt ?? new Date().toISOString(),
-        shipping: job.shipping!,
-        artworkUrl: signedPrintUrl(job.id),
-        isTestOrder: true,
-        selection,
-        styleName: style?.name,
-      });
-      const result = await artelo(body);
-      job.artelo = result;
+      const quote = quoteOrder(selection, style?.name);
+      const artworkUrl = signedPrintUrl(job.id);
+      const createdAt = job.paidAt ?? new Date().toISOString();
+
+      let record: ArteloOrderRecord;
+      if (process.env.ARTELO_API_KEY) {
+        const address: PrintAddress = {
+          name: job.shipping!.name,
+          street1: job.shipping!.street1,
+          street2: job.shipping!.street2,
+          city: job.shipping!.city,
+          state: job.shipping!.state,
+          zipcode: job.shipping!.zipcode,
+          country: "US",
+          email: job.shipping!.email,
+          phone: job.shipping!.phone,
+        };
+        const isTestOrder = process.env.ARTELO_ALLOW_LIVE_ORDERS !== "true";
+        const body = buildArteloOrder({
+          orderId: order.orderId,
+          createdAt,
+          frame: selection.frame === "oak" ? "oak" : "black",
+          quantity: quote.frameCount as 1 | 2,
+          totalUsd: quote.valueDollars,
+          unitPriceUsd: quote.arteloUnitPriceDollars,
+          artworkUrl,
+          address,
+          isTestOrder,
+          paperType: "MattePoster",
+        });
+        const created = await new ArteloClient(process.env.ARTELO_API_KEY).createOnce(body);
+        record = { mode: "api", id: created.id, status: created.status, isTestOrder, orderId: created.orderId ?? order.orderId };
+      } else {
+        const body = buildArteloCreateOrder({ orderId: order.orderId, createdAt, shipping: job.shipping!, artworkUrl, isTestOrder: true, selection, styleName: style?.name });
+        record = await mockArtelo(body);
+      }
+      job.artelo = record;
       job.fulfillmentStatus = "ordered";
       await write(job);
     },

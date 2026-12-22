@@ -30,20 +30,25 @@ function loadImage(url: string): Promise<HTMLImageElement> {
  */
 export async function downscaleImageFile(file: File, maxEdge = CLIENT_MAX_EDGE, quality = CLIENT_JPEG_QUALITY): Promise<Blob | null> {
   if (typeof window === "undefined" || typeof Image === "undefined" || typeof document === "undefined") return null;
+  let url: string | undefined;
   try {
-    const url = URL.createObjectURL(file);
+    url = URL.createObjectURL(file);
     const img = await loadImage(url);
-    URL.revokeObjectURL(url);
     const { width, height } = scaleDimensions(img.naturalWidth, img.naturalHeight, maxEdge);
-    if (width === img.naturalWidth && height === img.naturalHeight) return null;
     const canvas = document.createElement("canvas");
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
     ctx.drawImage(img, 0, 0, width, height);
-    return await new Promise<Blob | null>((resolve) => canvas.toBlob((blob) => resolve(blob), "image/jpeg", quality));
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob((result) => resolve(result), "image/jpeg", quality));
+    if (!blob) return null;
+    // Only return the result if it is actually smaller than the source.
+    if (blob.size >= file.size) return null;
+    return blob;
   } catch {
     return null;
+  } finally {
+    if (url) URL.revokeObjectURL(url);
   }
 }

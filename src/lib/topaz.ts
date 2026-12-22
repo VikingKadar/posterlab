@@ -41,6 +41,8 @@ export async function upscaleApprovedPreview(
     sleep?: (ms: number) => Promise<void>;
     now?: () => number;
     timeoutMs?: number;
+    /** Called with the Topaz process id BEFORE polling, so a retry can persist it and never pay twice. */
+    onSubmitted?: (processId: string) => Promise<void>;
   } = {},
 ): Promise<UpscaleResult> {
   const config = topazConfig();
@@ -80,6 +82,7 @@ export async function upscaleApprovedPreview(
   const submitted = (await submit.json()) as { process_id?: string };
   const processId = submitted.process_id;
   if (!processId) throw new AppError("Topaz did not return a process id.", 502, "TOPAZ_SUBMIT_FAILED");
+  if (options.onSubmitted) await options.onSubmitted(processId);
 
   const deadline = now() + timeoutMs;
   for (;;) {

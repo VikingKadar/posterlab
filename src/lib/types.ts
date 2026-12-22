@@ -9,7 +9,7 @@ export type StoredFile = {
 };
 
 export type JobStatus = "queued" | "processing" | "ready" | "failed";
-export type FulfillmentStatus = "idle" | "generating" | "ordered" | "failed";
+export type FulfillmentStatus = "idle" | "generating" | "ordered" | "failed" | "cancelled";
 
 export type ShippingAddress = {
   name: string;
@@ -103,6 +103,12 @@ export type PreviewJob = {
   paidSessions?: PaidSession[];
   /** True when more than one session was paid for the same preview and a human must reconcile. */
   needsReview?: boolean;
+  /** Set when the customer cancels within the 1-hour window, before Artelo submission. */
+  cancelledAt?: string;
+  /** Stripe refund id (or local mock id), set once when the cancellation refund succeeds. */
+  refundId?: string;
+  /** Stripe payment intent id used for cancellation refunds. */
+  paymentIntentId?: string | null;
   orderTracking?: {
     purchaseEventId?: string;
     meta?: { status: "sent" | "failed" | "skipped"; sentAt?: string };

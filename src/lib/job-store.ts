@@ -83,7 +83,7 @@ export class LocalFsJobStore implements JobStore {
 }
 
 export class RedisJobStore implements JobStore {
-  constructor(private readonly redis: RedisLike) {}
+  constructor(readonly redis: RedisLike) {}
 
   private jobKey(id: string) {
     return `job:${id}`;
@@ -101,11 +101,25 @@ export class RedisJobStore implements JobStore {
   }
 
   async writeJob(job: PreviewJob): Promise<void> {
+    const prev = await this.readJob(job.id);
     await this.redis.set(this.jobKey(job.id), job);
     await this.redis.sadd(this.indexKey(), job.id);
-    if (job.checkout?.sessionId) await this.redis.set(this.sessionKey(job.checkout.sessionId), job.id);
-    for (const paid of job.paidSessions ?? []) {
-      await this.redis.set(this.sessionKey(paid.sessionId), job.id);
+
+    const newSessionIds = new Set<string>();
+    if (job.checkout?.sessionId) newSessionIds.add(job.checkout.sessionId);
+    for (const paid of job.paidSessions ?? []) newSessionIds.add(paid.sessionId);
+
+    // Clean up any superseded session keys (e.g. an expired older open session).
+    if (prev) {
+      const prevSessionIds = new Set<string>();
+      if (prev.checkout?.sessionId) prevSessionIds.add(prev.checkout.sessionId);
+      for (const paid of prev.paidSessions ?? []) prevSessionIds.add(paid.sessionId);
+      for (const sid of prevSessionIds) {
+        if (!newSessionIds.has(sid)) await this.redis.del(this.sessionKey(sid));
+      }
+    }
+    for (const sid of newSessionIds) {
+      await this.redis.set(this.sessionKey(sid), job.id);
     }
   }
 
@@ -135,7 +149,7 @@ export class RedisJobStore implements JobStore {
     if (!sessionId || sessionId.length > 200) return null;
     const jobId = await this.redis.get<string>(this.sessionKey(sessionId));
     if (!jobId) return null;
-    return this.readJob(jobId);
+    return this.readJob(String(jobId));
   }
 }
 

@@ -10,6 +10,8 @@ export type PaidOrder = {
   cancelledAt?: string;
   /** Stripe refund id, set once when the cancellation refund succeeds. */
   refundId?: string;
+  /** Stripe payment intent id, used for cancellation refunds. */
+  paymentIntentId?: string | null;
 };
 export const STEPS = ["purchase_event", "gift_pdf", "upscale", "artelo"] as const;
 export type StepName = (typeof STEPS)[number];

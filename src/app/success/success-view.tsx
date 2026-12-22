@@ -9,6 +9,29 @@ import type { PublicPreview } from "@/lib/types";
 export function SuccessView({ sessionId }: { sessionId: string }) {
   const [order, setOrder] = useState<PublicPreview | null>(null);
   const [missing, setMissing] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
+
+  async function cancelOrder() {
+    setCancelling(true);
+    setCancelError(null);
+    try {
+      const response = await fetch("/api/orders/cancel", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionId }),
+      });
+      const payload = (await response.json()) as { cancelled?: boolean; error?: string };
+      if (!response.ok || !payload.cancelled) {
+        throw new Error(payload.error || "Could not cancel the order.");
+      }
+      setOrder((current) => (current ? { ...current, fulfillmentStatus: "cancelled" } : current));
+    } catch (error) {
+      setCancelError(error instanceof Error ? error.message : "Could not cancel the order.");
+    } finally {
+      setCancelling(false);
+    }
+  }
 
   useEffect(() => {
     if (!sessionId) return;
@@ -94,6 +117,26 @@ export function SuccessView({ sessionId }: { sessionId: string }) {
             <p className="mt-3 text-small text-umber">
               {order.checkoutSessionId ? `Checkout ref ${order.checkoutSessionId}` : ""}
             </p>
+
+            {order.fulfillmentStatus === "cancelled" ? (
+              <p className="mt-4 rounded-ui bg-linen p-3 text-small text-ink" role="status">
+                Order cancelled &amp; refunded.
+              </p>
+            ) : order.artelo ? null : (
+              <button
+                className="mt-4 inline-flex min-h-11 items-center rounded-ui border border-ink px-4 text-small font-medium text-ink disabled:opacity-60"
+                type="button"
+                onClick={cancelOrder}
+                disabled={cancelling}
+              >
+                {cancelling ? "Cancelling…" : "Cancel order (within 1 hour)"}
+              </button>
+            )}
+            {cancelError ? (
+              <p className="mt-2 text-small text-error" role="alert">
+                {cancelError}
+              </p>
+            ) : null}
           </section>
 
           <section className="rounded-ui bg-burgundy p-5 text-paper">

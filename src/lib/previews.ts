@@ -16,8 +16,10 @@ import {
 } from "@/lib/rate-limit";
 import { getStyle } from "@/lib/styles";
 import { readDataFile, writeDataFile } from "@/lib/storage";
+import { getRedis } from "@/lib/redis";
 import { verifyTurnstile } from "@/lib/turnstile";
 import { normalizePhoto } from "@/server/photo";
+import { refundPreview, reservePreview } from "@/server/preview-quota";
 import type { ImageMimeType, PreviewJob } from "@/lib/types";
 import { extensionForMime, validateUpload } from "@/lib/uploads";
 
@@ -76,13 +78,27 @@ export async function startPreview(input: {
 
   const provider = getImageProvider();
   const budgetCost = provider.name === "gemini" ? aiPreviewCostUsd() : 0;
+  const costMicroUsd = Math.round(budgetCost * 1_000_000);
+  const redis = getRedis();
   let reservedBudget = false;
+  let previewNum = 0;
   try {
-    if (budgetCost > 0) {
-      await reserveAiBudget(store, budgetCost, aiDailyBudgetUsd(), now);
-      reservedBudget = true;
+    if (redis && !input.store) {
+      // Atomic Redis Lua quota: 2/session, 10/IP/day, $25/day micro-USD, refundable on failure.
+      const result = await reservePreview(redis, { sessionId: input.sessionId, ip: input.ip, costMicroUsd });
+      if (result === "SESSION") throw new AppError("That's both free previews. Pick your favorite and make it real.", 429, "PREVIEW_LIMIT");
+      if (result === "NETWORK") throw new AppError("Too many previews from this network today.", 429, "PREVIEW_NETWORK_LIMIT");
+      if (result === "BUDGET") throw new AppError("High demand right now, leave your email.", 503, "AI_BUDGET_EXCEEDED");
+      previewNum = await redis.incr(`preview:session:${input.sessionId}`);
+    } else {
+      if (budgetCost > 0) {
+        await reserveAiBudget(store, budgetCost, aiDailyBudgetUsd(), now);
+        reservedBudget = true;
+      }
+      const counts = await consumePreviewAttempt(store, { sessionId: input.sessionId, ip: input.ip });
+      previewNum = counts.sessionCount;
     }
-    const counts = await consumePreviewAttempt(store, { sessionId: input.sessionId, ip: input.ip });
+
     const id = createId();
     const relativePath = `uploads/${id}-0.${extensionForMime(mimeType)}`;
     await writeDataFile(relativePath, bytes);
@@ -98,14 +114,14 @@ export async function startPreview(input: {
       styleId: style.id,
       status: "queued",
       uploads: [{ relativePath, mimeType, bytes: bytes.length }],
-      previewNum: counts.sessionCount,
+      previewNum,
       fulfillmentStatus: "idle",
     };
     await writeJob(job);
     return {
       id,
       status: "queued",
-      previewNum: counts.sessionCount,
+      previewNum,
       upload: {
         mimeType,
         bytes: bytes.length,
@@ -216,10 +232,16 @@ export async function processPreview(id: string): Promise<void> {
       await writeJob(fresh);
       // A failed generation never consumes a free preview. The daily AI budget is not refunded.
       if (fresh.clientIp) {
-        await refundPreviewAttempt(getRateLimitStore(), {
-          sessionId: fresh.sessionId,
-          ip: fresh.clientIp,
-        }).catch(() => undefined);
+        const redis = getRedis();
+        if (redis) {
+          await refundPreview(redis, { sessionId: fresh.sessionId, ip: fresh.clientIp, costMicroUsd: Math.round(aiPreviewCostUsd() * 1_000_000) }, id).catch(() => undefined);
+          await redis.decr(`preview:session:${fresh.sessionId}`).catch(() => undefined);
+        } else {
+          await refundPreviewAttempt(getRateLimitStore(), {
+            sessionId: fresh.sessionId,
+            ip: fresh.clientIp,
+          }).catch(() => undefined);
+        }
       }
     }
   });

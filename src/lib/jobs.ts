@@ -1,13 +1,19 @@
 import { unpurchasedDeleteAfter, purchasedDeleteAfter } from "@/lib/env";
-import { getJobStore } from "@/lib/job-store";
+import { getJobStore, RedisJobStore } from "@/lib/job-store";
 import { getStyle, isStyleId } from "@/lib/styles";
 import { deleteDataFile } from "@/lib/storage";
 import { PRODUCT } from "@/lib/product";
 import type { PaidSession, PreviewJob, PublicPreview } from "@/lib/types";
+import { withRedisLockRetry } from "@/server/redis";
 
 const locks = new Map<string, Promise<unknown>>();
 
 export function withJobLock<T>(id: string, task: () => Promise<T>): Promise<T> {
+  const store = getJobStore();
+  if (store instanceof RedisJobStore) {
+    // Cross-instance lock so concurrent serverless instances serialize instead of overwriting.
+    return withRedisLockRetry(store.redis, `job:${id}`, 30, task);
+  }
   const previous = locks.get(id) ?? Promise.resolve();
   const current = previous.then(task, task);
   locks.set(

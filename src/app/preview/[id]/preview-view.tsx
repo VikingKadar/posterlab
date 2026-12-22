@@ -23,7 +23,7 @@ type CheckoutResult = {
   error?: string;
 };
 
-export function PreviewView({ initial, recoveryUrl, recoveryValid }: { initial: PublicPreview; recoveryUrl: string; recoveryValid: boolean }) {
+export function PreviewView({ initial, recoveryUrl, recoveryInvalid }: { initial: PublicPreview; recoveryUrl: string; recoveryInvalid: boolean }) {
   const [preview, setPreview] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const [ordering, setOrdering] = useState(false);
@@ -351,9 +351,9 @@ export function PreviewView({ initial, recoveryUrl, recoveryValid }: { initial: 
           >
             {copied ? "Link copied" : "Copy link to return later (valid 72h)"}
           </button>
-          {recoveryValid ? (
-            <p className="mt-2 text-small text-umber" role="status">
-              Your return link is valid.
+          {recoveryInvalid ? (
+            <p className="mt-2 text-small text-error" role="alert">
+              This recovery link has expired or is invalid.
             </p>
           ) : null}
         </section>

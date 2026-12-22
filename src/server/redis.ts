@@ -25,3 +25,25 @@ export async function withRedisLock<T>(redis: RedisLike, key: string, ttlSeconds
     await redis.eval(UNLOCK, [`lock:${key}`], [token]);
   }
 }
+
+/** withRedisLock with a short retry/backoff so concurrent serverless instances serialize instead of failing. */
+export async function withRedisLockRetry<T>(
+  redis: RedisLike,
+  key: string,
+  ttlSeconds: number,
+  task: () => Promise<T>,
+  retries = 20,
+  backoffMs = 100,
+): Promise<T> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await withRedisLock(redis, key, ttlSeconds, task);
+    } catch (error) {
+      if ((error as Error).message?.startsWith("LOCK_BUSY") && attempt < retries) {
+        await new Promise((resolve) => setTimeout(resolve, backoffMs));
+        continue;
+      }
+      throw error;
+    }
+  }
+}

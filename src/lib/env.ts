@@ -37,9 +37,9 @@ function numberInRange(raw: string | undefined, fallback: number, min: number, m
   return Math.min(Math.floor(parsed), max);
 }
 
-/** Unpurchased uploads/previews must be deleted within 24–72h. Default 48h. */
+/** Unpurchased uploads/previews must be deleted within 24–72h. Default 72h (matches the recovery link). */
 export function unpurchasedRetentionHours(): number {
-  return numberInRange(process.env.UNPURCHASED_RETENTION_HOURS, 48, 24, 72);
+  return numberInRange(process.env.UNPURCHASED_RETENTION_HOURS, 72, 24, 72);
 }
 
 export function unpurchasedDeleteAfter(createdAt: Date): Date {

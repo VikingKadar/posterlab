@@ -40,13 +40,14 @@ export async function POST(request: Request) {
     // After the prepare phase, schedule the Artelo step after the cancellation window.
     if (phase === "prepare") {
       const windowSeconds = Number(process.env.ARTELO_CANCEL_WINDOW_SECONDS ?? 3600);
-      const qstash = new Client({ token: process.env.QSTASH_TOKEN! });
       if (windowSeconds > 0) {
+        const qstash = new Client({ token: process.env.QSTASH_TOKEN! });
         await qstash.publishJSON({
           url: `${publicOrigin()}/api/jobs/fulfill`,
           body: { checkoutSessionId: payload.checkoutSessionId, phase: "artelo" },
           deduplicationId: `artelo-${payload.checkoutSessionId}`,
           delay: windowSeconds,
+          retries: 5,
           failureCallback: `${publicOrigin()}/api/jobs/alert`,
         });
       } else {

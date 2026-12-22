@@ -43,11 +43,11 @@ function job(overrides: Partial<PreviewJob> & { id: string }): PreviewJob {
 }
 
 describe("retention rules", () => {
-  it("keeps the unpurchased window inside 24–72h and defaults to 48h", () => {
+  it("keeps the unpurchased window inside 24–72h and defaults to 72h", () => {
     delete process.env.UNPURCHASED_RETENTION_HOURS;
-    expect(unpurchasedRetentionHours()).toBe(48);
+    expect(unpurchasedRetentionHours()).toBe(72);
     process.env.UNPURCHASED_RETENTION_HOURS = "5";
-    expect(unpurchasedRetentionHours()).toBe(48);
+    expect(unpurchasedRetentionHours()).toBe(72);
     process.env.UNPURCHASED_RETENTION_HOURS = "72";
     expect(unpurchasedRetentionHours()).toBe(72);
     process.env.UNPURCHASED_RETENTION_HOURS = "200";
