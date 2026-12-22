@@ -9,7 +9,10 @@ export function TestBanner({ status }: { status: IntegrationStatus }) {
   if (hide) return null;
   const live = status.payments === "live" || status.printer === "live";
   return (
-    <div className={live ? "banner banner-warn" : "banner"} role="status">
+    <div
+      className={`flex flex-wrap justify-center gap-x-3 gap-y-1 px-4 py-2 text-xs ${live ? "bg-burgundy text-paper" : "bg-ink text-paper"}`}
+      role="status"
+    >
       <strong>{live ? "Live payment or print mode is on." : "Test mode."}</strong>
       <span>
         Images: {imageLabel[status.image]}. Payments: {paymentLabel[status.payments]}. Printing:{" "}

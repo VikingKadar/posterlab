@@ -12,14 +12,19 @@ function escapeXml(value: string): string {
 
 /**
  * Placeholder portrait. It is not a likeness and must not be described as one.
- * Preview sizing and the watermark are applied by the caller for 1K results.
+ * Preview sizing and the watermark are applied by the caller for 2K results.
  */
 export class MockImageProvider implements ImageProvider {
   readonly name = "mock" as const;
 
   async generate(request: GenerationRequest): Promise<GenerationResult> {
-    const width = request.imageSize === "4K" ? 1200 : 720;
-    const height = request.imageSize === "4K" ? 1600 : 960;
+    // QA/dev only: lets the trust-building loading screen be observed with the free mock provider.
+    const delayMs = Number(process.env.MOCK_PROVIDER_DELAY_MS || 0);
+    if (Number.isFinite(delayMs) && delayMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+    const width = request.imageSize === "4K" ? 3504 : 1752;
+    const height = request.imageSize === "4K" ? 4672 : 2336;
     const label = escapeXml(request.label);
     const kind = request.imageSize === "4K" ? "Print file sample" : "Preview sample";
     const svg = `<?xml version="1.0" encoding="UTF-8"?>

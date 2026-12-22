@@ -1,14 +1,23 @@
-import { deletionDeadline } from "@/lib/env";
+import { aiDailyBudgetUsd, aiPreviewCostUsd, unpurchasedDeleteAfter } from "@/lib/env";
 import { AppError, safeErrorMessage } from "@/lib/errors";
 import { createId } from "@/lib/ids";
+import { convertHeicToJpeg } from "@/lib/heic";
 import { readJob, purgeExpiredCustomerFiles, withJobLock, writeJob } from "@/lib/jobs";
 import { toWatermarkedPreview } from "@/lib/images";
 import { screenUpload } from "@/lib/moderation";
 import { getImageProvider } from "@/lib/providers";
-import { consumePreviewAttempt, getRateLimitStore, type RateLimitStore } from "@/lib/rate-limit";
+import {
+  consumePreviewAttempt,
+  getRateLimitStore,
+  refundPreviewAttempt,
+  releaseAiBudget,
+  reserveAiBudget,
+  type RateLimitStore,
+} from "@/lib/rate-limit";
 import { getStyle } from "@/lib/styles";
 import { readDataFile, writeDataFile } from "@/lib/storage";
 import { verifyTurnstile } from "@/lib/turnstile";
+import { normalizePhoto } from "@/server/photo";
 import type { ImageMimeType, PreviewJob } from "@/lib/types";
 import { extensionForMime, validateUpload } from "@/lib/uploads";
 
@@ -16,76 +25,122 @@ export type IncomingPhoto = {
   bytes: Buffer;
 };
 
+export type StartedPreview = {
+  id: string;
+  status: "queued";
+  previewNum: number;
+  upload: {
+    mimeType: ImageMimeType;
+    bytes: number;
+    sizeKb: number;
+    convertedHeic: boolean;
+  };
+};
+
+function originalExtension(mimeType: string): string {
+  if (mimeType === "image/png") return "png";
+  if (mimeType === "image/webp") return "webp";
+  return "jpg";
+}
+
 export async function startPreview(input: {
   sessionId: string;
+  visitorId?: string;
   ip: string;
   styleId: string;
   turnstileToken?: string;
   files: IncomingPhoto[];
   store?: RateLimitStore;
   now?: Date;
-}): Promise<{ id: string; status: "queued" }> {
+}): Promise<StartedPreview> {
   const style = getStyle(input.styleId);
-  if (!style) throw new AppError("Choose one of the four styles.");
+  if (!style) throw new AppError("Choose one of the three styles.");
   if (input.files.length < 1) throw new AppError("Upload a photo to continue.");
-  if (input.files.length > 2) throw new AppError("You can upload two photos at most.");
-  if (input.files.length === 2 && !style.acceptsSecondPhoto) {
-    throw new AppError("This style uses one photo.");
-  }
+  if (input.files.length > 1) throw new AppError("Upload one photo of your pet.");
 
   await verifyTurnstile({ token: input.turnstileToken, ip: input.ip });
   await screenUpload();
 
-  const validated = input.files.map((file) => {
-    const mimeType = validateUpload(file.bytes);
-    return { mimeType, bytes: file.bytes };
-  });
+  const source = input.files[0]!;
+  const detected = validateUpload(source.bytes);
+  const convertedHeic = detected === "image/heic";
+  const decoded = convertedHeic ? await convertHeicToJpeg(source.bytes) : source.bytes;
+  // Bake EXIF orientation and strip ALL metadata (EXIF, GPS, XMP) before anything is stored or sent.
+  const normalized = await normalizePhoto(decoded);
+  const bytes = normalized.bytes;
+  const mimeType: ImageMimeType = "image/jpeg";
 
   const store = input.store ?? getRateLimitStore();
-  await consumePreviewAttempt(store, { sessionId: input.sessionId, ip: input.ip });
-
-  await purgeExpiredCustomerFiles(input.now ?? new Date());
-
   const now = input.now ?? new Date();
-  const id = createId();
-  const uploads = [];
-  for (let index = 0; index < validated.length; index += 1) {
-    const file = validated[index];
-    if (!file) continue;
-    const relativePath = `uploads/${id}-${index}.${extensionForMime(file.mimeType)}`;
-    await writeDataFile(relativePath, file.bytes);
-    uploads.push({
-      relativePath,
-      mimeType: file.mimeType,
-      bytes: file.bytes.length,
-    });
-  }
+  await purgeExpiredCustomerFiles(now);
 
-  const job: PreviewJob = {
-    id,
-    createdAt: now.toISOString(),
-    updatedAt: now.toISOString(),
-    deleteAfter: deletionDeadline(now).toISOString(),
-    sessionId: input.sessionId,
-    styleId: style.id,
-    status: "queued",
-    uploads,
-    fulfillmentStatus: "idle",
-  };
-  await writeJob(job);
-  return { id, status: "queued" };
+  const provider = getImageProvider();
+  const budgetCost = provider.name === "gemini" ? aiPreviewCostUsd() : 0;
+  let reservedBudget = false;
+  try {
+    if (budgetCost > 0) {
+      await reserveAiBudget(store, budgetCost, aiDailyBudgetUsd(), now);
+      reservedBudget = true;
+    }
+    const counts = await consumePreviewAttempt(store, { sessionId: input.sessionId, ip: input.ip });
+    const id = createId();
+    const relativePath = `uploads/${id}-0.${extensionForMime(mimeType)}`;
+    await writeDataFile(relativePath, bytes);
+
+    const job: PreviewJob = {
+      id,
+      createdAt: now.toISOString(),
+      updatedAt: now.toISOString(),
+      deleteAfter: unpurchasedDeleteAfter(now).toISOString(),
+      sessionId: input.sessionId,
+      visitorId: input.visitorId?.slice(0, 80),
+      clientIp: input.ip.slice(0, 64),
+      styleId: style.id,
+      status: "queued",
+      uploads: [{ relativePath, mimeType, bytes: bytes.length }],
+      previewNum: counts.sessionCount,
+      fulfillmentStatus: "idle",
+    };
+    await writeJob(job);
+    return {
+      id,
+      status: "queued",
+      previewNum: counts.sessionCount,
+      upload: {
+        mimeType,
+        bytes: bytes.length,
+        sizeKb: Math.max(1, Math.round(bytes.length / 1024)),
+        convertedHeic,
+      },
+    };
+  } catch (error) {
+    if (reservedBudget) await releaseAiBudget(store, budgetCost, now).catch(() => undefined);
+    throw error;
+  }
 }
 
-export async function retryPreview(id: string): Promise<void> {
+export async function retryPreview(
+  id: string,
+  options: { store?: RateLimitStore; now?: Date } = {},
+): Promise<void> {
   const job = await readJob(id);
   if (!job) throw new AppError("Preview not found.", 404);
   if (job.status === "ready") return;
+  if (job.status === "queued") return;
   const age = Date.now() - Date.parse(job.updatedAt);
   if (job.status === "processing" && age < 120_000) {
     throw new AppError("This preview is still being made.", 409);
   }
+
+  const store = options.store ?? getRateLimitStore();
+  const now = options.now ?? new Date();
+  const provider = getImageProvider();
+  const budgetCost = provider.name === "gemini" ? aiPreviewCostUsd() : 0;
+  if (budgetCost > 0) await reserveAiBudget(store, budgetCost, aiDailyBudgetUsd(), now);
+
   job.status = "queued";
   job.error = undefined;
+  job.errorCode = undefined;
   job.updatedAt = new Date().toISOString();
   await writeJob(job);
 }
@@ -102,6 +157,7 @@ export async function processPreview(id: string): Promise<void> {
 
     job.status = "processing";
     job.error = undefined;
+    job.errorCode = undefined;
     job.updatedAt = new Date().toISOString();
     await writeJob(job);
 
@@ -120,31 +176,51 @@ export async function processPreview(id: string): Promise<void> {
         label: style.name,
         prompt: style.prompt,
         images,
-        imageSize: "1K",
+        imageSize: "2K",
       });
+      // Keep the unwatermarked generation privately for the post-purchase Topaz upscale.
+      const originalPath = `originals/${job.id}.${originalExtension(generated.mimeType)}`;
+      await writeDataFile(originalPath, generated.bytes);
       const previewBytes = await toWatermarkedPreview(generated.bytes);
       const relativePath = `previews/${job.id}.jpg`;
       await writeDataFile(relativePath, previewBytes);
       const fresh = await readJob(id);
       if (!fresh) return;
+      const completedAt = new Date();
       fresh.status = "ready";
       fresh.error = undefined;
+      fresh.errorCode = undefined;
       fresh.provider = generated.provider;
       fresh.model = generated.model;
+      fresh.originalPreview = {
+        relativePath: originalPath,
+        mimeType: generated.mimeType,
+        bytes: generated.bytes.length,
+      };
       fresh.preview = {
         relativePath,
         mimeType: "image/jpeg",
         bytes: previewBytes.length,
       };
-      fresh.updatedAt = new Date().toISOString();
+      fresh.previewCompletedAt = completedAt.toISOString();
+      fresh.loadTimeMs = Math.max(0, completedAt.getTime() - Date.parse(fresh.createdAt));
+      fresh.updatedAt = completedAt.toISOString();
       await writeJob(fresh);
     } catch (error) {
       const fresh = await readJob(id);
       if (!fresh) return;
       fresh.status = "failed";
       fresh.error = safeErrorMessage(error);
+      fresh.errorCode = error instanceof AppError ? error.code : undefined;
       fresh.updatedAt = new Date().toISOString();
       await writeJob(fresh);
+      // A failed generation never consumes a free preview. The daily AI budget is not refunded.
+      if (fresh.clientIp) {
+        await refundPreviewAttempt(getRateLimitStore(), {
+          sessionId: fresh.sessionId,
+          ip: fresh.clientIp,
+        }).catch(() => undefined);
+      }
     }
   });
 }

@@ -20,11 +20,13 @@ export async function POST(request: Request) {
     if (!isJobId(previewId)) throw new AppError("Preview not found.", 404);
     const job = await readJob(previewId);
     if (!job) throw new AppError("Preview not found.", 404);
+    if (!job.checkout || job.checkout.mode !== "mock") {
+      throw new AppError("Start checkout first so the offer is confirmed.", 409);
+    }
     const shipping = parseShippingAddress(body.shipping);
-    const sessionId = job.checkout?.sessionId ?? `mock_cs_${previewId}`;
     const result = await fulfillPaidPreview({
       previewId,
-      stripeSessionId: sessionId,
+      stripeSessionId: job.checkout.sessionId,
       shipping,
       checkoutMode: "mock",
     });
@@ -33,7 +35,7 @@ export async function POST(request: Request) {
     }
     return NextResponse.json({
       ok: true,
-      redirect: `/success?session_id=${encodeURIComponent(sessionId)}`,
+      redirect: `/success?session_id=${encodeURIComponent(job.checkout.sessionId)}`,
     });
   } catch (error) {
     return jsonError(error);

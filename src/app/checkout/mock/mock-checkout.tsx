@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { US_STATES } from "@/lib/shipping";
 
-export function MockCheckout({ previewId }: { previewId: string }) {
+export function MockCheckout({ previewId, amountCents }: { previewId: string; amountCents: number }) {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -30,9 +30,7 @@ export function MockCheckout({ previewId }: { previewId: string }) {
         body: JSON.stringify({ previewId, shipping }),
       });
       const payload = (await response.json()) as { redirect?: string; error?: string };
-      if (!response.ok || !payload.redirect) {
-        throw new Error(payload.error || "Could not simulate payment.");
-      }
+      if (!response.ok || !payload.redirect) throw new Error(payload.error || "Could not simulate payment.");
       window.location.href = payload.redirect;
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not simulate payment.");
@@ -40,59 +38,65 @@ export function MockCheckout({ previewId }: { previewId: string }) {
     }
   }
 
+  const fieldClass = "min-h-12 w-full rounded-ui border border-rule bg-white px-3";
+
   return (
-    <form className="form-stack" onSubmit={onSubmit}>
-      <p className="alert" role="status">
-        Stripe is not configured. This page simulates a paid Checkout session. No card is charged,
-        and the printer order is a local mock.
+    <form className="space-y-4" onSubmit={onSubmit}>
+      <p className="rounded-ui border-l-4 border-burgundy bg-linen p-3 text-small text-ink" role="status">
+        Stripe is not configured. This is a local test checkout. No card is charged and the printer order is a mock.
       </p>
-      <label className="field">
-        <span>Recipient name</span>
-        <input name="name" type="text" autoComplete="name" required />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="grid gap-1">
+          <span className="text-small font-semibold">Recipient name</span>
+          <input name="name" type="text" autoComplete="name" required className={fieldClass} />
+        </label>
+        <label className="grid gap-1">
+          <span className="text-small font-semibold">Email</span>
+          <input name="email" type="email" autoComplete="email" required className={fieldClass} />
+        </label>
+      </div>
+      <label className="grid gap-1">
+        <span className="text-small font-semibold">Street address</span>
+        <input name="street1" type="text" autoComplete="address-line1" required className={fieldClass} />
       </label>
-      <label className="field">
-        <span>Email</span>
-        <input name="email" type="email" autoComplete="email" required />
+      <label className="grid gap-1">
+        <span className="text-small font-semibold">Apartment, suite (optional)</span>
+        <input name="street2" type="text" autoComplete="address-line2" className={fieldClass} />
       </label>
-      <label className="field">
-        <span>Street address</span>
-        <input name="street1" type="text" autoComplete="address-line1" required />
-      </label>
-      <label className="field">
-        <span>Apartment, suite (optional)</span>
-        <input name="street2" type="text" autoComplete="address-line2" />
-      </label>
-      <label className="field">
-        <span>City</span>
-        <input name="city" type="text" autoComplete="address-level2" required />
-      </label>
-      <label className="field">
-        <span>State</span>
-        <select name="state" autoComplete="address-level1" required defaultValue="CA">
-          {US_STATES.map((state) => (
-            <option key={state.code} value={state.code}>
-              {state.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="field">
-        <span>ZIP code</span>
-        <input name="zipcode" type="text" inputMode="numeric" autoComplete="postal-code" required />
-      </label>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <label className="grid gap-1">
+          <span className="text-small font-semibold">City</span>
+          <input name="city" type="text" autoComplete="address-level2" required className={fieldClass} />
+        </label>
+        <label className="grid gap-1">
+          <span className="text-small font-semibold">State</span>
+          <select name="state" autoComplete="address-level1" required defaultValue="CA" className={fieldClass}>
+            {US_STATES.map((state) => (
+              <option key={state.code} value={state.code}>
+                {state.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="grid gap-1">
+          <span className="text-small font-semibold">ZIP code</span>
+          <input name="zipcode" type="text" inputMode="numeric" autoComplete="postal-code" required className={fieldClass} />
+        </label>
+      </div>
       {error ? (
-        <p className="alert" role="alert">
+        <p className="rounded-ui bg-white p-3 text-error" role="alert">
           {error}
         </p>
       ) : null}
-      <div className="actions">
-        <button className="button" type="submit" disabled={submitting}>
-          {submitting ? "Making the print file…" : "Simulate test payment · $89"}
-        </button>
-        <Link className="button-secondary" href={`/preview/${previewId}`}>
-          Back to preview
-        </Link>
-      </div>
+      <button className="min-h-14 w-full rounded-ui bg-ink font-semibold text-paper disabled:opacity-70" type="submit" disabled={submitting}>
+        {submitting ? "Preparing your order…" : `Place order · $${(amountCents / 100).toFixed(amountCents % 100 === 0 ? 0 : 2)}`}
+      </button>
+      <p className="text-small text-umber">
+        Test total: ${(amountCents / 100).toFixed(amountCents % 100 === 0 ? 0 : 2)} · US shipping only
+      </p>
+      <Link className="inline-flex min-h-11 items-center rounded-ui border border-ink px-4 font-medium text-ink" href={`/preview/${previewId}`}>
+        Back to preview
+      </Link>
     </form>
   );
 }

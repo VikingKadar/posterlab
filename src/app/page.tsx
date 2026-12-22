@@ -1,139 +1,119 @@
 import Link from "next/link";
+import { AiDisclosure } from "@/components/ai-disclosure";
+import { FaqSection } from "@/components/faq-section";
+import { TrustTable } from "@/components/trust-table";
+import { WallFrame } from "@/components/wall-frame";
+import { copy, fillCopy } from "@/lib/copy";
+import { orderByDateLabel } from "@/lib/env";
 import { publicStyles } from "@/lib/styles";
-import { PRODUCT } from "@/lib/product";
 
 export default function HomePage() {
   const styles = publicStyles();
+  const orderByDate = orderByDateLabel();
+  const supportEmail = process.env.SUPPORT_EMAIL || "hello@posterlab.ai";
+
   return (
     <main>
-      <section className="hero">
-        <div className="wrap hero-grid">
-          <div>
-            <p className="eyebrow">Valentine&apos;s Day 2027 · United States</p>
-            <h1>A framed portrait of someone you love.</h1>
-            <p className="lede">
-              Upload a photo of your pet or your dad, pick a style, and preview a custom portrait.
-              If you want it, we print it at 12×16 and set it in an oak frame.
-            </p>
-            <div className="actions">
-              <Link className="button" href="/create">
-                Create a preview
-              </Link>
-              <span className="price-note">
-                ${PRODUCT.priceUsd} · {PRODUCT.sizeLabel} · {PRODUCT.shippingLabel}
-              </span>
-            </div>
-          </div>
-          <div className="stage-card">
-            <div className="frame" aria-hidden="true">
-              <div className="mat">
-                <div className="portrait-plate">
-                  <strong>12×16</strong>
-                  <span>One oak frame. One portrait.</span>
+      <section className="flex flex-col lg:grid lg:grid-cols-2 lg:items-center">
+        <div className="order-first px-5 pt-6 lg:order-last lg:px-16">
+          <h1 className="font-serif text-h1 text-balance lg:text-h1-lg">{copy.hero.h1}</h1>
+          <p className="mt-2 max-w-[60ch] text-umber">{copy.hero.subhead}</p>
+          <p className="mt-3 flex items-baseline gap-2">
+            <span className="font-serif text-price font-medium tabular-nums">$99</span>
+            <span className="text-small text-umber">framed, 12×16″, free US shipping</span>
+          </p>
+          <Link
+            href="/create"
+            className="mt-3 flex h-[54px] touch-manipulation items-center justify-center rounded-ui bg-ink text-[17px] font-semibold text-paper transition-colors duration-150 hover:bg-ink-hover lg:max-w-sm"
+          >
+            {copy.hero.cta_primary}
+          </Link>
+          <AiDisclosure className="mt-2.5 lg:max-w-sm" />
+        </div>
+        <div className="order-last lg:order-first">
+          <WallFrame
+            src="/images/hero-royal.jpg"
+            alt="A black framed royal-style portrait of a golden retriever hanging on a warm gallery wall. Sample framed portrait."
+            frame="black"
+            width={160}
+            eager
+          />
+        </div>
+      </section>
+
+      <section id="how-it-works" className="mx-auto max-w-2xl px-5 py-14" aria-labelledby="how-heading">
+        <h2 id="how-heading" className="font-serif text-h2 text-balance lg:text-h2-lg">
+          {copy.how_it_works.title}
+        </h2>
+        <ol className="mt-5 space-y-4">
+          {copy.how_it_works.steps.map((step) => (
+            <li key={step.number} className="border-t border-rule pt-4">
+              <div className="flex gap-4">
+                <span className="font-serif text-price tabular-nums text-umber">{step.number}</span>
+                <div>
+                  <h3 className="font-semibold">{step.title}</h3>
+                  <p className="mt-1 text-umber">{step.body}</p>
                 </div>
               </div>
-            </div>
-            <div className="chips" aria-label="Styles">
-              {styles.map((style) => (
-                <span className="chip" key={style.id}>
-                  {style.name}
-                </span>
-              ))}
-            </div>
-          </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section id="styles" className="mx-auto max-w-6xl px-5 py-14" aria-labelledby="styles-heading">
+        <h2 id="styles-heading" className="font-serif text-h2 text-balance lg:text-h2-lg">
+          {copy.styles.section_title}
+        </h2>
+        <p className="mt-2 max-w-[60ch] text-umber">{copy.styles.section_subtitle}</p>
+        <div className="mt-6 grid gap-4 md:grid-cols-3">
+          {styles.map((style) => (
+            <Link
+              key={style.id}
+              href={`/create?style=${style.id}`}
+              className="group block border border-rule bg-white p-5 transition-colors hover:border-ink"
+            >
+              <div
+                className="mb-4 h-24"
+                aria-hidden="true"
+                style={{ background: `linear-gradient(140deg, ${style.swatch.from}, ${style.swatch.to})` }}
+              />
+              <h3 className="font-serif text-[24px]">{style.name}</h3>
+              <p className="mt-1 text-small text-burgundy">{style.tagline}</p>
+              <p className="mt-2 text-small text-umber">{style.description}</p>
+            </Link>
+          ))}
         </div>
       </section>
 
-      <section className="section">
-        <div className="wrap">
-          <h2>Four styles. That&apos;s the whole shop.</h2>
-          <p className="prose">
-            Each style is a fixed prompt. The preview shows you the result before you pay. These
-            cards describe the direction. They are not photos of finished orders.
-          </p>
-          <div className="style-grid">
-            {styles.map((style) => (
-              <Link className="style-link" href={`/create?style=${style.id}`} key={style.id}>
-                <article className="card">
-                  <div
-                    className="swatch"
-                    style={{
-                      ["--swatch-from" as string]: style.swatch.from,
-                      ["--swatch-to" as string]: style.swatch.to,
-                      ["--swatch-accent" as string]: style.swatch.accent,
-                    }}
-                    aria-hidden="true"
-                  />
-                  <p className="audience">{style.audience}</p>
-                  <h3>{style.name}</h3>
-                  <p>{style.summary}</p>
-                </article>
-              </Link>
-            ))}
-          </div>
-        </div>
+      <section className="mx-auto max-w-6xl px-5 py-14" aria-labelledby="quality-heading">
+        <h2 id="quality-heading" className="font-serif text-h2 text-balance lg:text-h2-lg">
+          {copy.quality.title}
+        </h2>
+        <ul className="mt-5 grid gap-3 sm:grid-cols-2">
+          {copy.quality.facts.map((fact) => (
+            <li key={fact} className="border-t border-rule pt-3 text-umber">
+              {fact}
+            </li>
+          ))}
+        </ul>
       </section>
 
-      <section className="section">
-        <div className="wrap">
-          <h2>How it works</h2>
-          <div className="steps">
-            <article className="step">
-              <span>01</span>
-              <h3>Pick a style</h3>
-              <p>Royal, watercolor, a king, or dad with the dog.</p>
-            </article>
-            <article className="step">
-              <span>02</span>
-              <h3>Upload a photo</h3>
-              <p>JPG, PNG, or WebP, up to 10 MB. A person-check runs when it is configured.</p>
-            </article>
-            <article className="step">
-              <span>03</span>
-              <h3>Preview in about a minute</h3>
-              <p>The preview is small and watermarked. It is there so you can decide.</p>
-            </article>
-            <article className="step">
-              <span>04</span>
-              <h3>Pay only if you want the print</h3>
-              <p>The full-resolution file is made after payment, then sent to the printer.</p>
-            </article>
-          </div>
-        </div>
-      </section>
+      <TrustTable founderName="Viking" supportEmail={supportEmail} />
 
-      <section className="section">
-        <div className="wrap">
-          <h2>Plain facts</h2>
-          <div className="facts">
-            <article className="fact">
-              <h3>One product</h3>
-              <p>
-                {PRODUCT.frameLabel}. {PRODUCT.sizeLabel}. ${PRODUCT.priceUsd},{" "}
-                {PRODUCT.shippingLabel.toLowerCase()}. No other sizes.
-              </p>
-            </article>
-            <article className="fact">
-              <h3>AI-created</h3>
-              <p>
-                Portraits are generated from your photo. Likeness varies. Look at the preview
-                before you pay. We do not publish customer reviews.
-              </p>
-            </article>
-            <article className="fact">
-              <h3>Photos are deleted</h3>
-              <p>
-                Uploads and generated images are kept for 30 days. Cleanup runs when the next
-                preview starts, until a daily job exists. Read the{" "}
-                <Link href="/privacy">photo retention note</Link>.
-              </p>
-            </article>
-          </div>
-          <p className="prose">
-            Valentine&apos;s Day orders need to be placed in early February so they can be printed
-            and shipped. We will publish the last order day before the shop opens.
-          </p>
-        </div>
+      <FaqSection />
+
+      <section className="border-t border-rule px-5 py-14 text-center">
+        <h2 className="mx-auto max-w-2xl font-serif text-h2 text-balance lg:text-h2-lg">{copy.bottom_cta.title}</h2>
+        <Link
+          href="/create"
+          className="mt-4 inline-flex min-h-[54px] items-center justify-center rounded-ui bg-ink px-6 text-[17px] font-semibold text-paper transition-colors hover:bg-ink-hover"
+        >
+          {copy.bottom_cta.button}
+        </Link>
+        <p className="mt-3 text-small text-umber">{copy.bottom_cta.note}</p>
+        <p className="mt-2 text-small text-umber">
+          {fillCopy(copy.hero.deadline_note, { ORDER_BY_DATE: orderByDate })}
+        </p>
       </section>
     </main>
   );
