@@ -1,25 +1,24 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import path from "node:path";
+import { assertPrivateStorageReady, dataDir, getObjectStorage, resolveDataPath } from "@/lib/object-storage";
 
-export function dataDir(): string {
-  return path.resolve(process.env.DATA_DIR || path.join(process.cwd(), ".data"));
-}
-
-export function resolveDataPath(relativePath: string): string {
-  const root = dataDir();
-  const full = path.resolve(root, relativePath);
-  if (full !== root && !full.startsWith(root + path.sep)) {
-    throw new Error("Invalid storage path");
-  }
-  return full;
-}
+export { dataDir, resolveDataPath };
 
 export async function writeDataFile(relativePath: string, bytes: Buffer): Promise<void> {
-  const full = resolveDataPath(relativePath);
-  await mkdir(path.dirname(full), { recursive: true });
-  await writeFile(full, bytes);
+  assertPrivateStorageReady(process.env);
+  await getObjectStorage().putPrivate(relativePath, bytes);
 }
 
 export async function readDataFile(relativePath: string): Promise<Buffer> {
-  return readFile(resolveDataPath(relativePath));
+  assertPrivateStorageReady(process.env);
+  const bytes = await getObjectStorage().getPrivate(relativePath);
+  if (bytes === null) {
+    const error = new Error(`File not found: ${relativePath}`) as NodeJS.ErrnoException;
+    error.code = "ENOENT";
+    throw error;
+  }
+  return bytes;
+}
+
+export async function deleteDataFile(relativePath: string): Promise<void> {
+  assertPrivateStorageReady(process.env);
+  await getObjectStorage().deletePrivate(relativePath);
 }

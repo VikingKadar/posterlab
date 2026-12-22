@@ -1,40 +1,43 @@
-import type { Metadata } from "next";
-import { Fraunces, Outfit } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Analytics } from "@/components/analytics";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { TestBanner } from "@/components/test-banner";
 import { allowIndexing, integrationStatus } from "@/lib/env";
+import { instrumentSans, newsreader } from "@/lib/fonts";
+import { copy } from "@/lib/copy";
+import { siteUrl } from "@/lib/seo";
 import "./globals.css";
 
 export const dynamic = "force-dynamic";
 
-const display = Fraunces({
-  subsets: ["latin"],
-  variable: "--font-display",
-});
-
-const sans = Outfit({
-  subsets: ["latin"],
-  variable: "--font-sans",
-});
-
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl()),
   title: {
-    default: "Posterlab",
+    default: "Posterlab — Their favorite face, framed for Valentine's.",
     template: "%s · Posterlab",
   },
-  description:
-    "Custom AI portraits of pets and dads, printed as one framed 12×16. $89, with shipping in the US included.",
+  description: copy.hero.subhead,
   robots: allowIndexing() ? undefined : { index: false, follow: false },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#FAF9F6",
+  width: "device-width",
+  initialScale: 1,
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" data-scroll-behavior="smooth">
-      <body className={`${display.variable} ${sans.variable}`}>
-        <a className="skip" href="#content">
+    <html lang="en-US" className={`${newsreader.variable} ${instrumentSans.variable}`}>
+      <body className="min-h-svh bg-paper font-sans text-body text-ink antialiased">
+        <a className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:bg-ink focus:px-4 focus:py-2 focus:text-paper" href="#content">
           Skip to content
         </a>
+        <Analytics
+          metaPixelId={process.env.NEXT_PUBLIC_META_PIXEL_ID ?? ""}
+          posthogKey={process.env.NEXT_PUBLIC_POSTHOG_KEY ?? ""}
+        />
         <TestBanner status={integrationStatus()} />
         <SiteHeader />
         <div id="content">{children}</div>

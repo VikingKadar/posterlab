@@ -2,7 +2,7 @@ export type GenerationRequest = {
   label: string;
   prompt: string;
   images: { mimeType: string; bytes: Buffer }[];
-  imageSize: "1K" | "4K";
+  imageSize: "2K" | "4K";
 };
 
 export type GenerationResult = {
