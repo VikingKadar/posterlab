@@ -59,14 +59,14 @@ export function detectImageMime(bytes: Uint8Array): AcceptedUploadMime | null {
 
 export function validateUpload(bytes: Uint8Array): AcceptedUploadMime {
   if (bytes.byteLength === 0) {
-    throw new AppError("That file is empty. Choose a JPG, PNG or HEIC photo.");
+    throw new AppError("That file is empty. Choose a JPG, PNG, WebP or HEIC/HEIF photo.");
   }
   if (bytes.byteLength > MAX_UPLOAD_BYTES) {
     throw new AppError(`Photos need to be ${MAX_UPLOAD_MB} MB or smaller.`);
   }
   const mimeType = detectImageMime(bytes);
   if (!mimeType) {
-    throw new AppError("Use a JPG, PNG or HEIC photo.");
+    throw new AppError("Use a JPG, PNG, WebP or HEIC/HEIF photo.");
   }
   return mimeType;
 }

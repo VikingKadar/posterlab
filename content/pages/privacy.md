@@ -22,7 +22,7 @@ review_notes:
 
 - We use your photo only to make your portrait.
 - If you don't order, your photo and preview are deleted automatically within 72 hours.
-- If you order, we keep them for 30 days to print, ship and fix any problem, then delete them.
+- If you order, we keep them for 30 days after delivery to support your order, then delete them.
 - We don't sell your personal information for money.
 - We use analytics and advertising tools to understand our site and measure our ads. You can opt out.
 - We're based in Sweden, so we follow the EU General Data Protection Regulation (GDPR) for everyone, wherever you live.
@@ -35,7 +35,7 @@ Posterlab is run by **PosterLab AB**, Fornuddsvägen 91, Sweden. We are the cont
 
 | What | Why we use it | Legal basis (GDPR) | How long we keep it |
 |---|---|---|---|
-| **Your photo and the previews made from it** | To create your preview and, if you order, your printed portrait | Performing our agreement with you, or steps you ask for before it | 72 hours without an order · 30 days after an order |
+| **Your photo and the previews made from it** | To create your preview and, if you order, your printed portrait | Performing our agreement with you, or steps you ask for before it | 72 hours without an order · 30 days after delivery |
 | **Your email address** (if you give it) | To send your preview link, order emails and, if you agree, reminders and offers | Our agreement with you · your consent for marketing | Until you unsubscribe, or as long as needed for your order |
 | **Order details:** name, shipping address, email, items, price | To print, ship and support your order | Performing our agreement with you | 7 years for accounting records, as Swedish bookkeeping law requires |
 | **Payment details** | To take payment. Stripe processes your card; we only see limited details, such as card brand and last four digits | Performing our agreement with you | As part of accounting records |

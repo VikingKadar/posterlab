@@ -7,7 +7,7 @@
       "name": "How long does delivery take?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Most Posterlab orders arrive within {{DELIVERY_WINDOW}} of ordering. Every portrait is printed and framed to order in the USA, then shipped free with tracking to any US address. For Valentine's Day, order by {{ORDER_BY_DATE}}. Ordering later? You still get a printable Gift Reveal instantly, so there is something to give on the day."
+        "text": "Delivery depends on production and transit time. Every portrait is printed and framed to order in the USA, with free US shipping. We can’t guarantee Valentine’s Day arrival. A printable Gift Reveal is included with every order once payment is confirmed and the PDF is ready."
       }
     },
     {
@@ -15,7 +15,7 @@
       "name": "How does the free preview work?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Upload a photo of your dog or cat and choose one of three styles. Our AI turns the photo into a portrait and shows it in a frame, usually in about 20 seconds. You get two free previews. You only pay if you order, and we print exactly the image you approved, without the watermark."
+        "text": "Upload a photo of your dog or cat and choose one of three styles. Our AI turns the photo into a portrait and shows it in a frame. You get two free previews. You only pay if you order, and we print exactly the image you approved, without the watermark."
       }
     },
     {
@@ -47,7 +47,7 @@
       "name": "What if my portrait arrives damaged?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "If your frame or print arrives damaged or defective, email a photo of it to {{SUPPORT_EMAIL}} within 14 days of delivery, and Posterlab will send a free replacement. Because every portrait is made to order from your own photo, we can't accept returns for a change of mind."
+        "text": "If your frame or print arrives damaged or defective, email a photo of it to viking@posterlab.ai within 14 days of delivery, and Posterlab will send a free replacement. Because every portrait is made to order from your own photo, we can't accept returns for a change of mind."
       }
     },
     {
@@ -55,7 +55,7 @@
       "name": "What happens to my photo?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Posterlab uses your photo only to make your portrait. If you don't order, your photo and preview are deleted automatically within 72 hours. If you do order, we keep them for 30 days so we can print, ship and fix any problem with your order, then we delete them for good."
+        "text": "Posterlab uses your photo to create your portrait. If you don’t order, our retention policy covers up to 72 hours for the upload and preview. If you order, we keep them for 30 days after delivery to help with order support."
       }
     },
     {

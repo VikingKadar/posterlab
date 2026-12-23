@@ -71,7 +71,7 @@ export async function countPreviewsUsedBySession(sessionId: string, now = new Da
   const cutoff = now.getTime() - 24 * 60 * 60 * 1000;
   let used = 0;
   for (const job of await listJobs()) {
-    if (job.sessionId !== sessionId) continue;
+    if (job.sessionId !== sessionId || job.status === "failed") continue;
     const created = Date.parse(job.createdAt);
     if (Number.isFinite(created) && created > cutoff) used += 1;
   }
@@ -124,7 +124,7 @@ export function toPublicPreview(job: PreviewJob, sessionId?: string): PublicPrev
     previewNum: job.previewNum ?? null,
     previewsLeft: Math.max(0, PRODUCT.previewsPerVisitor - (job.previewNum ?? 1)),
     loadTimeMs: job.loadTimeMs ?? null,
-    giftRevealReady: Boolean(job.giftReveal),
+    giftRevealReady: Boolean(paid && job.giftReveal),
     digitalFileReady: Boolean(paid && digitalBump && job.print),
     orderSelection: selection,
     needsReview,

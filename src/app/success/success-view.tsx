@@ -35,7 +35,9 @@ export function SuccessView({ sessionId }: { sessionId: string }) {
 
   useEffect(() => {
     if (!sessionId) return;
-    if (order?.fulfillmentStatus === "ordered" || order?.fulfillmentStatus === "failed" || order?.fulfillmentStatus === "cancelled") return;
+    const filesReady = order?.giftRevealReady && (!order.orderSelection?.digitalBump || order.digitalFileReady);
+    if (order?.fulfillmentStatus === "ordered" && filesReady) return;
+    if (order?.fulfillmentStatus === "failed" || order?.fulfillmentStatus === "cancelled") return;
     let stopped = false;
     async function load() {
       try {
@@ -59,7 +61,7 @@ export function SuccessView({ sessionId }: { sessionId: string }) {
       stopped = true;
       window.clearInterval(timer);
     };
-  }, [sessionId, order?.fulfillmentStatus]);
+  }, [sessionId, order?.fulfillmentStatus, order?.giftRevealReady, order?.digitalFileReady, order?.orderSelection?.digitalBump]);
 
   const paid = Boolean(order?.paid);
   const quote = order?.orderSelection ? quoteOrder(order.orderSelection, order.styleName) : null;
@@ -140,7 +142,7 @@ export function SuccessView({ sessionId }: { sessionId: string }) {
           </section>
 
           <section className="rounded-ui bg-burgundy p-5 text-paper">
-            <h2 className="font-serif text-[24px]">Your Gift Reveal is ready</h2>
+            <h2 className="font-serif text-[24px]">{order.giftRevealReady ? "Your Gift Reveal is ready" : "Your printable Gift Reveal"}</h2>
             <p className="mt-2 text-small opacity-80">
               Print it, fold it, put it in an envelope. It&apos;s how they find out — even before the box shows up.
             </p>

@@ -1,6 +1,11 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PreviewView } from "@/app/preview/[id]/preview-view";
+import { findOffer, previewSelection } from "@/lib/catalog";
+import { copy } from "@/lib/copy";
+import { isJobId } from "@/lib/ids";
+import { remainingPreviews } from "@/lib/preview-availability";
 import { publicOrigin } from "@/lib/env";
 import { readJob, toPublicPreview } from "@/lib/jobs";
 import { buildRecoveryUrl, verifyRecoveryToken } from "@/lib/recovery-link";
@@ -13,21 +18,40 @@ export default async function PreviewPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ r?: string }>;
+  searchParams: Promise<{ r?: string; offer?: string }>;
 }) {
   const { id } = await params;
-  const { r } = await searchParams;
+  const { r, offer } = await searchParams;
+  if (!isJobId(id)) notFound();
+  if (r !== undefined && (typeof r !== "string" || !verifyRecoveryToken(id, r))) {
+    return <Unavailable message={copy.create.loading.invalid} />;
+  }
   const job = await readJob(id);
-  if (!job) notFound();
-
-  // A recovery link is signed for a specific preview id; an invalid or mismatched token is
-  // shown as expired/invalid, a valid one simply restores the visitor.
-  const invalidRecovery = Boolean(r && !verifyRecoveryToken(id, r));
-  const recoveryUrl = buildRecoveryUrl(id, publicOrigin());
-
+  if (!job) {
+    if (r) return <Unavailable message={copy.create.loading.missing} />;
+    notFound();
+  }
+  const initial = toPublicPreview(job);
+  if (initial.deleteAfter && Date.parse(initial.deleteAfter) <= Date.now()) {
+    return <Unavailable message={copy.create.loading.missing} />;
+  }
+  const product = findOffer(offer);
+  const recoveryUrl = initial.paid ? "" : buildRecoveryUrl(id, publicOrigin(), { expiresAt: initial.deleteAfter });
+  const stripe = (!initial.checkoutMode || initial.checkoutMode === "stripe") && /^sk_(live|test)_/.test(process.env.STRIPE_SECRET_KEY ?? "");
   return (
     <main>
-      <PreviewView initial={toPublicPreview(job)} recoveryUrl={recoveryUrl} recoveryInvalid={invalidRecovery} />
+      <PreviewView key={id} initial={initial} recoveryUrl={recoveryUrl} stripe={stripe}
+        selection={initial.orderSelection ?? previewSelection(product)}
+        offerSlug={product?.slug} remaining={await remainingPreviews()} />
+    </main>
+  );
+}
+
+function Unavailable({ message }: { message: string }) {
+  return (
+    <main className="mx-auto max-w-xl px-5 py-10">
+      <h1 className="font-serif text-h1">{message}</h1>
+      <Link href="/create" className="mt-4 inline-flex min-h-11 items-center underline">{copy.create.loading.another}</Link>
     </main>
   );
 }

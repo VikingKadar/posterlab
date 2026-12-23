@@ -5,7 +5,7 @@ export function FaqSection() {
   const entries = faqEntries();
   if (entries.length === 0) return null;
   return (
-    <section className="mx-auto max-w-2xl px-5 py-14" aria-labelledby="faq-heading">
+    <section id="faq" className="mx-auto max-w-2xl px-5 py-14" aria-labelledby="faq-heading">
       <h2 id="faq-heading" className="font-serif text-h2 text-balance lg:text-h2-lg">
         {copy.faq_section.title}
       </h2>

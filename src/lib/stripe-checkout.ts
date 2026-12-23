@@ -85,6 +85,7 @@ export async function createCheckoutForPreview(input: {
   if (initial.status !== "ready") throw new AppError("The preview is not ready to order.", 409);
   if (initial.paidAt) throw new AppError("This preview is already paid.", 409);
 
+  if (Date.parse(initial.deleteAfter) <= Date.now()) throw new AppError("Preview expired.", 410);
   const selection = parseOrderSelection(input.selection ?? initial.checkout?.selection ?? {});
   const style = getStyle(initial.styleId);
   const quote = quoteOrder(selection, style?.name);
@@ -199,7 +200,7 @@ export async function createCheckoutForPreview(input: {
           pack: selection.pack,
           digital_bump: selection.digitalBump,
         },
-        url: `${base}/preview/${fresh.id}`,
+        url: `${base}/preview`,
         attribution,
         userData: {
           visitorId: fresh.visitorId || fresh.sessionId,

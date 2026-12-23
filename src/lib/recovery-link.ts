@@ -43,7 +43,12 @@ export function verifyRecoveryToken(previewId: string, token: string, nowMs = Da
   return expected.length === actual.length && timingSafeEqual(expected, actual);
 }
 
-export function buildRecoveryUrl(previewId: string, origin: string, options: { nowMs?: number } = {}): string {
+export function buildRecoveryUrl(previewId: string, origin: string, options: { nowMs?: number; expiresAt?: string | null } = {}): string {
   const base = origin.replace(/\/$/, "");
-  return `${base}/preview/${previewId}?r=${encodeURIComponent(signRecoveryToken(previewId, options.nowMs ? { nowMs: options.nowMs } : {}))}`;
+  const nowMs = options.nowMs ?? Date.now();
+  const remaining = options.expiresAt ? Math.floor((Date.parse(options.expiresAt) - nowMs) / 1000) : Infinity;
+  const ttlSeconds = Math.min(recoveryTtlSeconds(), remaining);
+  if (!(ttlSeconds > 0)) return "";
+  const token = signRecoveryToken(previewId, { nowMs, ttlSeconds });
+  return `${base}/preview/${previewId}?r=${encodeURIComponent(token)}`;
 }

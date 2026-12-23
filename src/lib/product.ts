@@ -31,13 +31,13 @@ export const FRAME_OPTIONS: readonly {
   {
     id: "black",
     name: "Black",
-    description: "Sharp and gallery-clean.",
+    description: "A clean, defined edge.",
     arteloFrameColor: "BlackOak",
   },
   {
     id: "oak",
     name: "Natural Oak",
-    description: "Light, warm wood with a Scandinavian feel.",
+    description: "A lighter, warmer finish.",
     arteloFrameColor: "NaturalOak",
   },
 ];

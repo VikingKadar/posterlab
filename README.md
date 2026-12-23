@@ -1,26 +1,26 @@
 # Posterlab
 
-Posterlab is a US shop with one product: an AI-made portrait of a pet or a dad, printed as a framed 12×16 for $89, with shipping inside the United States included. The target launch is Valentine's Day 2027.
+Posterlab turns a photo of one dog or cat into a framed 12×16-inch portrait. US shipping is included. One framed portrait costs $99 and two matching copies cost $149. One optional digital file costs $15 per order.
 
 This repository is the local foundation. It runs without Stripe, Gemini, Artelo, Upstash, or Turnstile keys. Nothing here signs you up for a paid service, deploys the app, or places a real print order.
 
 ## What works with no keys
 
-1. The landing page explains the single product, the four styles, and the preview-before-pay flow. It does not show reviews or other social proof.
-2. `/create` lets a customer pick one style and upload a JPG, PNG, or WebP photo (10 MB max). Dog Dad Valentine can take a second photo.
+1. The landing page explains the single product, the three styles, and the preview-before-pay flow. It does not show reviews or other social proof.
+2. `/create` accepts a single JPG, PNG, WebP or HEIC/HEIF photo up to 4 MB after resizing. Large files require browser decoding.
 3. The server stores the photo, applies the session and IP limits, and returns immediately. A background task (Next.js `after`) makes the preview.
-4. With no `GEMINI_API_KEY`, the image provider is a mock. It returns a labeled placeholder, not a likeness. The preview the customer sees is a watermarked JPEG whose long edge is at most 1000 pixels.
+4. With no `GEMINI_API_KEY`, the image provider is a mock. It returns a labeled placeholder, not a likeness. The preview the customer sees is a watermarked JPEG whose long edge is at most 800 pixels.
 5. `/preview/[id]` polls until the preview is ready, then offers checkout.
 6. With no `STRIPE_SECRET_KEY`, checkout is a local form. Submitting it simulates a paid Checkout session. No card is charged.
-7. After that simulated payment, the app makes a full-resolution file (no watermark, fitted to 3600×4800, which is 12×16 at 300 dpi) and records a mock Artelo order. Mock orders are marked test orders and are not sent anywhere.
-8. `/success` shows the printer reference. `/privacy` explains the 30-day photo deletion.
+7. After that simulated payment, the app makes a full-resolution file (no watermark, fitted to 3675×4875 at 300 dpi including bleed) and records a mock Artelo order. Mock orders are marked test orders and are not sent anywhere.
+8. `/success` shows the printer reference. `/privacy` explains the photo retention policy.
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open http://localhost:3000. Use any photo of a pet or a person. The portrait will be a placeholder until a Gemini key is set.
+Open http://localhost:3000. Use an authorized photo of one dog or cat. The portrait will be a placeholder until a Gemini key is set.
 
 ## Scripts
 
@@ -29,14 +29,16 @@ npm run dev
 npm run lint
 npm run typecheck
 npm test
+npm run growth:build
 npm run build
 ```
 
 ## Architecture
 
 ```
-src/lib/styles.ts            four styles and the fixed prompts
-src/lib/product.ts           the $89 framed 12×16, including the Artelo catalog fields
+src/lib/styles.ts            three styles and the fixed prompts
+src/lib/product.ts           shared package pricing and Artelo catalog fields
+src/lib/catalog.ts           four public product routes and SKUs
 src/lib/previews.ts          upload, queue, background preview
 src/lib/providers/           ImageProvider: mock (default) or Gemini
 src/lib/images.ts            watermark + downscale, and the print-file fit
@@ -57,23 +59,15 @@ Preview state and files live under `DATA_DIR` (default `.data/`, gitignored):
 
 Job ids are 32 random hex characters. The print image route returns 403 until the job is paid.
 
-Generation is not a separate worker. The preview route responds with `202`, then `after()` keeps running `processPreview` in the same Node process. That is enough for local dev and for a Vercel function with `maxDuration` of 300 seconds. If a preview stays queued, the preview page can retry it.
+Generation is not a separate worker. The preview route responds with `202`, then `after()` keeps running `processPreview` in the same Node process. That is enough for local dev and for a Vercel function with `maxDuration` of 300 seconds. The page polls while a job is pending and offers a retry after a confirmed failure.
 
 ### Gemini
 
-When `GEMINI_API_KEY` is set, `GeminiImageProvider` calls
-
-`POST {GEMINI_API_BASE}/models/{model}:generateContent`
-
-with the style prompt, the photo as `inline_data`, `responseModalities: ["IMAGE"]`, aspect ratio `3:4`, and `imageSize` `1K` (preview) or `4K` (print). The header is `x-goog-api-key`. Default models are `gemini-nano-banana-2.1` for both steps. Those ids are the Nano Banana 2.1 names from Google's image-generation docs as of 17 December 2026. Override them with `GEMINI_PREVIEW_MODEL` and `GEMINI_PRINT_MODEL` (for example `gemini-3-pro-image` or `gemini-nano-banana-3`).
-
-The preview is always passed through the watermark, including Gemini output. The print file is not.
-
-`GEMINI_DAILY_GENERATION_CAP` (default 40) counts generate calls per UTC day in the rate-limit store. It is a local brake. It is not a spending cap inside Google. Set that cap on the Gemini account as well.
+The preview pipeline requests a 2K portrait, saves the result privately and serves a watermarked derivative. Paid fulfillment upscales the approved result. Check `src/lib/previews.ts`, `src/lib/providers/` and `.env.example` for current settings.
 
 ### Stripe
 
-`STRIPE_SECRET_KEY` starting with `sk_test_` creates a hosted Checkout Session for $89 with US shipping collection and `metadata.previewId`. `sk_live_` keys are refused unless `ALLOW_LIVE_STRIPE=true`.
+`STRIPE_SECRET_KEY` starting with `sk_test_` creates a hosted Checkout Session for the server-quoted package with US shipping collection. `sk_live_` keys are refused unless `ALLOW_LIVE_STRIPE=true`.
 
 The webhook `POST /api/stripe/webhook` verifies `STRIPE_WEBHOOK_SECRET` and, on `checkout.session.completed`, makes the print file and the Artelo order. Unsigned webhooks are rejected. For local Stripe tests:
 
@@ -85,20 +79,20 @@ There is no Stripe publishable key in the UI because Checkout is hosted. `NEXT_P
 
 ### Artelo
 
-The client follows the public create-order docs: `POST https://www.artelo.com/api/open/orders/create` with `Authorization: Bearer`. The body is one `IndividualArtPrint`, size `x12x16`, orientation `Vertical`, `frameColor` `NaturalOak`, `paperType` `MattePoster`, framing service on, unit price and total 89 USD. The artwork is `designs[0].sourceImage.url`.
+The 12×16 print uses Black or Natural Oak. Each two-pack uses one approved design, a single frame finish and one US delivery address. See `src/lib/artelo.ts` for the order mapping.
 
 Without `ARTELO_API_KEY` the client returns a fake order in status `Ignored` and does not call the network. With a key, `isTestOrder` stays `true` unless `ARTELO_ALLOW_LIVE_ORDERS=true`. Artelo's own docs say test orders are not billed or shipped. A localhost artwork URL is refused when the real client is on, because Artelo downloads the file itself. Set `PRINT_IMAGE_PUBLIC_BASE_URL` to a public https origin before a real call.
 
 ### Abuse protection
 
-- 3 previews per browser session (cookie `posterlab_sid`, 30 days) and 10 per IP per day. `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` switch the store to Upstash's REST API (`INCR`, then `EXPIRE` on the first hit). Otherwise the limits are in memory and reset when the process restarts.
+- 2 previews per browser session (cookie `posterlab_sid`, 30 days) and 10 per IP per day. `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` switch the store to Upstash's REST API (`INCR`, then `EXPIRE` on the first hit). Otherwise the limits are in memory and reset when the process restarts.
 - Turnstile renders only when `NEXT_PUBLIC_TURNSTILE_SITE_KEY` is set, and is verified only when `TURNSTILE_SECRET_KEY` is set. With no secret, the check is skipped.
-- Uploads are checked by magic bytes, not the browser's content type, and rejected over 10 MB.
+- Uploads are checked by magic bytes, not the browser's content type, and rejected over 4 MB.
 - A content screen (person or pet present, block disallowed images) is an explicit no-op. Turning it on would call a vision model.
 
 ### Photo deletion
 
-Each job stores `deleteAfter`, 30 days from creation (`PHOTO_RETENTION_DAYS`). Starting a preview deletes expired uploads, previews, print files, and job records. Jobs that are mid-generation are left alone. There is no daily cron yet, so files can sit longer than 30 days if nobody starts a preview. The retention note is on the upload form, the landing page, and `/privacy`. That page is a product note, not a finished privacy policy.
+Unpurchased jobs use the configured retention window of 24–72 hours. Purchased photo retention starts at recorded delivery. The recovery link is capped at the file deadline when known. Verify the purge schedule and private object deletion on the deployed infrastructure.
 
 ## What still needs real keys
 
@@ -112,7 +106,7 @@ Each job stores `deleteAfter`, 30 days from creation (`PHOTO_RETENTION_DAYS`). S
 
 Do not set the Gemini, live Stripe, or live Artelo flags in this environment unless you intend to spend money. Test orders (`isTestOrder: true`) are the only Artelo mode this code will use on its own.
 
-The site sends `noindex` until `NEXT_PUBLIC_ALLOW_INDEXING=true`. A test-mode banner stays on until `NEXT_PUBLIC_HIDE_TEST_BANNER=true`. A live Stripe or Artelo flag keeps a warning banner anyway.
+The site sends `noindex` until `NEXT_PUBLIC_ALLOW_INDEXING=true`. Staging keeps a warning banner. The [growth pack](docs/growth-pack.md) covers the four product pages, the storefront status switch, and how to generate both channel drafts with `npm run growth:build`.
 
 ## Not built yet
 
@@ -120,12 +114,11 @@ Finished terms, privacy policy, and refund copy. Order email. Meta Pixel, Conver
 
 ## Open questions
 
-- Which Nano Banana model keeps a face most recognizable for preview (1K) and for print (4K). The code defaults both to `gemini-nano-banana-2.1`. `gemini-3-pro-image` and `gemini-nano-banana-3` are drop-in env overrides. Gemini 2.5 Flash Image should not be used; Google is retiring it.
+- Validate portrait quality with authorized test photos across all three styles.
 - Whether Artelo's oak framed poster is exactly `frameColor: NaturalOak` and `paperType: MattePoster`. That mapping comes from the pricing note "inramad poster ekram" plus the public catalog enums. `frameStyle` is omitted because the place-an-order example keys the frame off `frameColor`. Confirm on a test order before anything is billed.
-- 4K output is a bit under 3600×4800. The print file is fitted up to that size. It does not invent detail. `dangerouslySkipDPICheck` is left off.
+- Verify the 3675×4875 print master and bleed on physical samples.
 - How a live order should wait for a person to approve the portrait. No hold flag showed up on the public create endpoint. Test mode avoids the question.
 - Where the print file will be hosted so Artelo can download it (private blob storage with a short-lived public URL is the likely shape).
 - US sales tax is not collected. Stripe Tax is not enabled.
-- Dog Dad Valentine is the hardest likeness problem because it needs two subjects. The form accepts one photo or two. Whether two photos is enough has to be judged on real model output.
-- The Swedish Stripe account's fee on US cards was not confirmed. The $89 price assumes the margin sheet's 2.9% + $0.30.
+- Verify processing fees against the four current package totals.
 - Company entity, domain, and the decision to turn on live keys are outside this foundation.

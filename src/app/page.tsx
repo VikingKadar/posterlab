@@ -1,18 +1,18 @@
+import Image from "next/image";
 import Link from "next/link";
 import { AiDisclosure } from "@/components/ai-disclosure";
+import { PackageLinks } from "@/components/package-links";
 import { FaqSection } from "@/components/faq-section";
 import { TrustTable } from "@/components/trust-table";
 import { WallFrame } from "@/components/wall-frame";
-import { copy, fillCopy } from "@/lib/copy";
+import { copy } from "@/lib/copy";
 import { faqEntries } from "@/lib/content";
-import { orderByDateLabel } from "@/lib/env";
 import { faqJsonLd, JsonLd, organizationJsonLd, productJsonLd } from "@/lib/seo";
 import { publicStyles } from "@/lib/styles";
 
 export default function HomePage() {
   const styles = publicStyles();
-  const orderByDate = orderByDateLabel();
-  const supportEmail = process.env.SUPPORT_EMAIL || "hello@posterlab.ai";
+  const supportEmail = process.env.SUPPORT_EMAIL || "viking@posterlab.ai";
 
   return (
     <main>
@@ -35,14 +35,15 @@ export default function HomePage() {
           </Link>
           <AiDisclosure className="mt-2.5 lg:max-w-sm" />
         </div>
-        <div className="order-last lg:order-first">
+        <div className="order-last mt-4 lg:order-first lg:mt-0">
           <WallFrame
-            src="/images/hero-royal.jpg"
-            alt="A black framed royal-style portrait of a golden retriever hanging on a warm gallery wall. Sample framed portrait."
+            src="/images/sample-royal.webp"
+            alt="Sample portrait of a spaniel in The Royal style."
             frame="black"
-            width={160}
+            width={190}
             eager
           />
+          <p className="mt-1 text-center text-small text-umber">{copy.catalog.caption}</p>
         </div>
       </section>
 
@@ -77,11 +78,8 @@ export default function HomePage() {
               href={`/create?style=${style.id}`}
               className="group block border border-rule bg-white p-5 transition-colors hover:border-ink"
             >
-              <div
-                className="mb-4 h-24"
-                aria-hidden="true"
-                style={{ background: `linear-gradient(140deg, ${style.swatch.from}, ${style.swatch.to})` }}
-              />
+              <Image src={"/images/sample-" + style.id + ".webp"} alt={style.name + " sample portrait"}
+                width={360} height={480} className="mb-4 w-full" />
               <h3 className="font-serif text-[24px]">{style.name}</h3>
               <p className="mt-1 text-small text-burgundy">{style.tagline}</p>
               <p className="mt-2 text-small text-umber">{style.description}</p>
@@ -103,6 +101,9 @@ export default function HomePage() {
         </ul>
       </section>
 
+      <div className="px-5">
+        <PackageLinks />
+      </div>
       <TrustTable founderName="Viking" supportEmail={supportEmail} />
 
       <FaqSection />
@@ -116,9 +117,6 @@ export default function HomePage() {
           {copy.bottom_cta.button}
         </Link>
         <p className="mt-3 text-small text-umber">{copy.bottom_cta.note}</p>
-        <p className="mt-2 text-small text-umber">
-          {fillCopy(copy.hero.deadline_note, { ORDER_BY_DATE: orderByDate })}
-        </p>
       </section>
     </main>
   );

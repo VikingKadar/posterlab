@@ -17,7 +17,7 @@ Posterlab started from a simple idea: the pets we love deserve a place on the wa
 ## How your portrait is made
 
 1. **You choose a style and upload a photo.** Our three styles, The Gallery, The Scandinavian and The Royal, were designed by us in Sweden.
-2. **AI creates your portrait from your photo.** We designed the styles and the instructions it follows. Nobody paints it by hand, which is why you can see it in seconds. You see the result in its frame within seconds, before you pay anything.
+2. **AI creates your portrait from your photo.** We designed the styles and the instructions it follows. You see the portrait in its frame before paying anything.
 3. **We prepare a high-resolution print file** from the exact preview you approved. No surprises, no second version.
 4. **Our production partner in the USA prints and frames it.** Matte gallery paper, a wood frame in Black or Natural Oak, shipped free with tracking.
 
@@ -25,7 +25,7 @@ Posterlab started from a simple idea: the pets we love deserve a place on the wa
 
 - **You see it before you pay.** Two free previews, no account needed.
 - **Printed & framed in the USA.** It ships from within the United States.
-- **Your photo stays private.** It's used only to make your portrait. If you don't order, it's deleted within 72 hours. If you do, we keep it for 30 days to handle your order, then delete it.
+- **Your photo stays private.** It's used only to make your portrait. If you don't order, it's deleted within 72 hours. If you do, we keep it for 30 days after delivery to support your order, then delete it.
 - **Damaged or misprinted? We replace it.** Send us a photo within 14 days of delivery and we'll send a new one, free.
 
 ## What we don't do

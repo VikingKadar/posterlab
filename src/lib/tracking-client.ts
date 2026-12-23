@@ -1,5 +1,6 @@
 "use client";
 
+import { analyticsUrl } from "@/lib/analytics-url";
 import {
   ATTRIBUTION_KEYS,
   META_EVENT_MAP,
@@ -133,8 +134,8 @@ export function trackBrowserEvent(
     event_id: eventId,
     distinct_id: getVisitorId(),
     properties,
-    url: window.location.href,
-    referrer: document.referrer || undefined,
+    url: analyticsUrl(window.location.href),
+    referrer: analyticsUrl(document.referrer, true),
     attribution: getAttribution(),
   };
   const body = JSON.stringify(payload);
@@ -167,7 +168,7 @@ export function trackLandingViewOnce(): void {
   }
   captureAttributionFromLocation();
   trackBrowserEvent("landing_view", {
-    path: window.location.pathname,
-    referrer: document.referrer || undefined,
+    path: analyticsUrl(window.location.pathname),
+    referrer: analyticsUrl(document.referrer, true),
   });
 }

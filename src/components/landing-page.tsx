@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { AiDisclosure } from "@/components/ai-disclosure";
 import {
@@ -36,6 +37,13 @@ export function LandingPage({ slug, content }: { slug: LandingSlug; content: Lan
         {content.cta}
       </Link>
       <AiDisclosure className="mt-3" />
+
+      <figure className="mt-6 max-w-xs">
+        <Image width={320} height={427} className="w-full"
+          src={"/images/sample-" + (styleId ?? (slug === "custom-cat-portrait" ? "scandinavian" : "gallery")) + ".webp"}
+          alt={content.h1 + " sample"} />
+        <figcaption className="mt-1 text-small text-umber">Sample AI portrait</figcaption>
+      </figure>
 
       {content.intro ? <p className="mt-8 text-umber">{content.intro}</p> : null}
 

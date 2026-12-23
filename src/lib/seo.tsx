@@ -1,3 +1,5 @@
+import { offers, type PortraitOffer } from "@/lib/catalog";
+import { publicStorefront } from "@/lib/storefront";
 import type { Metadata } from "next";
 import siteCopy from "../../content/site-copy.json";
 
@@ -79,37 +81,34 @@ export function organizationJsonLd() {
   };
 }
 
-export function productJsonLd(description?: string) {
-  const offer = (name: string, price: string, sku: string) => ({
-    "@type": "Offer",
-    name,
-    sku,
-    priceCurrency: "USD",
-    price,
-    availability: "https://schema.org/InStock",
-    url: `${siteUrl()}/create`,
-    shippingDetails: {
-      "@type": "OfferShippingDetails",
-      shippingRate: { "@type": "MonetaryAmount", value: "0", currency: "USD" },
-      shippingDestination: { "@type": "DefinedRegion", addressCountry: "US" },
-    },
-  });
+export function productJsonLd(description?: string, selected?: PortraitOffer) {
+  const base = siteUrl();
+  const available = publicStorefront();
   return {
     "@context": "https://schema.org",
     "@type": "Product",
-    name: 'Custom Framed 12×16" Pet Portrait',
-    description:
-      description ?? "Turn a photo of your dog or cat into a framed 12×16-inch gallery portrait. Printed & framed in the USA.",
-    image: `${siteUrl()}/images/hero-royal.jpg`,
+    name: selected?.name ?? 'Custom Framed 12×16" Pet Portrait',
+    ...(selected && { sku: selected.sku, url: base + selected.path }),
+    description: selected?.description ?? description ?? "A framed portrait of your dog or cat, created with AI from your photo.",
+    image: base + (selected ?? offers[0]).image,
     brand: { "@type": "Brand", name: "Posterlab" },
     size: "12×16 inches",
     countryOfOrigin: "US",
-    offers: [
-      offer('12×16" Framed Portrait', "99", "posterlab-12x16-framed"),
-      offer('12×16" Framed Portrait + Digital File', "114", "posterlab-12x16-framed-digital"),
-      offer('2-Pack: Two 12×16" Framed Portraits', "149", "posterlab-2pack-framed"),
-      offer("2-Pack + Digital File", "164", "posterlab-2pack-framed-digital"),
-    ],
+    offers: (selected ? [selected] : offers).map((item) => ({
+      "@type": "Offer",
+      name: item.name,
+      sku: item.sku,
+      priceCurrency: "USD",
+      price: String(item.price / 100),
+      availability: available ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+      url: base + item.path,
+      image: base + item.image,
+      shippingDetails: {
+        "@type": "OfferShippingDetails",
+        shippingRate: { "@type": "MonetaryAmount", value: "0", currency: "USD" },
+        shippingDestination: { "@type": "DefinedRegion", addressCountry: "US" },
+      },
+    })),
   };
 }
 

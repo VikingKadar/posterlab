@@ -1,3 +1,4 @@
+import { remainingPreviews } from "@/lib/preview-availability";
 import { NextResponse } from "next/server";
 import { jsonError } from "@/lib/http";
 import { readJob, toPublicPreview } from "@/lib/jobs";
@@ -11,7 +12,10 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     const { id } = await context.params;
     const job = await readJob(id);
     if (!job) throw new AppError("Preview not found.", 404);
-    return NextResponse.json(toPublicPreview(job));
+    const preview = toPublicPreview(job);
+    if (preview.deleteAfter && Date.parse(preview.deleteAfter) <= Date.now()) throw new AppError("Preview expired.", 410);
+    const remaining = preview.status === "ready" ? await remainingPreviews() : undefined;
+    return NextResponse.json({ ...preview, remaining }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     return jsonError(error);
   }
