@@ -1,0 +1,58 @@
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import sitemap from "@/app/sitemap";
+import { productJsonLd } from "@/lib/seo";
+
+const ROOT = process.cwd();
+const FORBIDDEN = /archival|solid wood|no glare|museum-grade/i;
+const TEXT_EXTENSION = /\.(ts|tsx|js|jsx|md|txt|html|json|css)$/;
+
+function walk(dir: string): string[] {
+  const out: string[] = [];
+  for (const entry of readdirSync(dir)) {
+    const full = path.join(dir, entry);
+    const st = statSync(full);
+    if (st.isDirectory()) out.push(...walk(full));
+    else out.push(full);
+  }
+  return out;
+}
+
+describe("seo content", () => {
+  it("registers the two new routes in the sitemap", async () => {
+    const urls = (await sitemap()).map((entry) => new URL(entry.url).pathname);
+    expect(urls).toContain("/valentines-pet-portrait");
+    expect(urls).toContain("/custom-pet-portrait-guide");
+  });
+
+  it("productJsonLd lists all 4 locked offers with zero ratings", () => {
+    const data = productJsonLd() as { offers: { price: string }[]; countryOfOrigin: string; size: string };
+    expect(data.offers.map((offer) => offer.price)).toEqual(["99", "114", "149", "164"]);
+    expect(data.countryOfOrigin).toBe("US");
+    expect(data.size).toBe("12×16 inches");
+    expect(JSON.stringify(data)).not.toMatch(/aggregateRating|review/i);
+  });
+
+  it("ships public/llms.txt with the offer, styles and key URLs", () => {
+    const text = readFileSync(path.join(ROOT, "public", "llms.txt"), "utf8");
+    expect(text).toContain("$99");
+    expect(text).toContain("$164");
+    expect(text).toContain("The Royal");
+    expect(text).toContain("/valentines-pet-portrait");
+    expect(text).toContain("/custom-pet-portrait-guide");
+    expect(text).not.toMatch(FORBIDDEN);
+  });
+
+  it("contains zero forbidden words in src, public, docs/copy and content/pages", () => {
+    const dirs = ["src", "public", "docs/copy", "content/pages"].filter((dir) => existsSync(path.join(ROOT, dir)));
+    const offenders: string[] = [];
+    for (const dir of dirs) {
+      for (const file of walk(path.join(ROOT, dir))) {
+        if (!TEXT_EXTENSION.test(file)) continue;
+        if (FORBIDDEN.test(readFileSync(file, "utf8"))) offenders.push(path.relative(ROOT, file));
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+});

@@ -13,6 +13,8 @@ const PATHS = [
   "/styles/the-gallery",
   "/styles/the-scandinavian",
   "/styles/the-royal",
+  "/valentines-pet-portrait",
+  "/custom-pet-portrait-guide",
 ];
 
 export default function sitemap(): MetadataRoute.Sitemap {

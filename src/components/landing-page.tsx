@@ -22,7 +22,7 @@ export function LandingPage({ slug, content }: { slug: LandingSlug; content: Lan
   return (
     <main className="mx-auto max-w-3xl px-5 py-10">
       <JsonLd data={breadcrumbJsonLd(breadcrumb)} />
-      <JsonLd data={productJsonLd("99", content.meta_description)} />
+      <JsonLd data={productJsonLd(content.meta_description)} />
       {content.faq?.length ? <JsonLd data={faqJsonLd(content.faq)} /> : null}
 
       <h1 className="font-serif text-h1 text-balance lg:text-h1-lg">{content.h1}</h1>

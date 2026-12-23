@@ -1,7 +1,7 @@
 ---
 title: About Posterlab
 path: /about
-status: ready (fill placeholders)
+status: ready
 ---
 
 # About Posterlab
@@ -12,7 +12,7 @@ Posterlab is a small design studio from Sweden. We make one thing: framed portra
 
 In Scandinavian homes, the walls get as much thought as the furniture. Fewer things, better things, hung with care. Pets get the same treatment. They're family, so they belong on the wall with everyone else.
 
-{{FOUNDER_STORY: two true sentences about why you started}}
+Posterlab started from a simple idea: the pets we love deserve a place on the wall as carefully chosen as everything else in a Scandinavian home.
 
 ## How your portrait is made
 
@@ -35,12 +35,10 @@ In Scandinavian homes, the walls get as much thought as the furniture. Fewer thi
 
 ## Who we are
 
-Posterlab is run by {{FOUNDER_NAME}} in {{COMPANY_CITY}}, Sweden.
+Posterlab is run by Viking Kadar in Stockholm, Sweden.
 
-{{FOUNDER_PHOTO}}
-
-**Company:** {{COMPANY_LEGAL_NAME}} · Org. no. {{ORG_NUMBER}}
-**Address:** {{COMPANY_POSTAL_ADDRESS}}
-**Email:** {{SUPPORT_EMAIL}}
+**Company:** PosterLab AB
+**Address:** Fornuddsvägen 91, Sweden
+**Email:** viking@posterlab.ai
 
 [Preview your pet free →](/create)

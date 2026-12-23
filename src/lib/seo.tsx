@@ -68,11 +68,32 @@ export function organizationJsonLd() {
     "@context": "https://schema.org",
     "@type": "Organization",
     name: "Posterlab",
+    legalName: "PosterLab AB",
     url: siteUrl(),
+    email: "viking@posterlab.ai",
+    contactPoint: {
+      "@type": "ContactPoint",
+      email: "viking@posterlab.ai",
+      contactType: "customer support",
+    },
   };
 }
 
-export function productJsonLd(priceUsd = "99", description?: string) {
+export function productJsonLd(description?: string) {
+  const offer = (name: string, price: string, sku: string) => ({
+    "@type": "Offer",
+    name,
+    sku,
+    priceCurrency: "USD",
+    price,
+    availability: "https://schema.org/InStock",
+    url: `${siteUrl()}/create`,
+    shippingDetails: {
+      "@type": "OfferShippingDetails",
+      shippingRate: { "@type": "MonetaryAmount", value: "0", currency: "USD" },
+      shippingDestination: { "@type": "DefinedRegion", addressCountry: "US" },
+    },
+  });
   return {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -81,17 +102,14 @@ export function productJsonLd(priceUsd = "99", description?: string) {
       description ?? "Turn a photo of your dog or cat into a framed 12×16-inch gallery portrait. Printed & framed in the USA.",
     image: `${siteUrl()}/images/hero-royal.jpg`,
     brand: { "@type": "Brand", name: "Posterlab" },
-    offers: {
-      "@type": "Offer",
-      priceCurrency: "USD",
-      price: priceUsd,
-      availability: "https://schema.org/InStock",
-      shippingDetails: {
-        "@type": "OfferShippingDetails",
-        shippingRate: { "@type": "MonetaryAmount", value: "0", currency: "USD" },
-        shippingDestination: { "@type": "DefinedRegion", addressCountry: "US" },
-      },
-    },
+    size: "12×16 inches",
+    countryOfOrigin: "US",
+    offers: [
+      offer('12×16" Framed Portrait', "99", "posterlab-12x16-framed"),
+      offer('12×16" Framed Portrait + Digital File', "114", "posterlab-12x16-framed-digital"),
+      offer('2-Pack: Two 12×16" Framed Portraits', "149", "posterlab-2pack-framed"),
+      offer("2-Pack + Digital File", "164", "posterlab-2pack-framed-digital"),
+    ],
   };
 }
 
