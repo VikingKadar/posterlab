@@ -1,18 +1,22 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { AiDisclosure } from "@/components/ai-disclosure";
+import { DeliveryNote } from "@/components/delivery-note";
+import { FunnelLink } from "@/components/funnel-link";
+import { cutoffSnapshot } from "@/lib/cutoff";
 import { breadcrumbJsonLd, faqJsonLd, JsonLd, productJsonLd } from "@/lib/seo";
 
 export const metadata: Metadata = {
-  title: "Valentine's Day Pet Portrait Gift | Posterlab",
+  title: "Valentine's Day Pet Portrait Gift",
+  alternates: { canonical: "/valentines-pet-portrait" },
   description:
-    "A framed 12×16-inch portrait of their dog or cat for Valentine's Day. See the finished portrait free in about 20 seconds, then order it framed for $99.",
+    "A framed 12×16-inch portrait of their dog or cat for Valentine's Day. See the finished portrait free, then order it framed for $99.",
 };
 
-const FAQ = [
+function valentineFaq() {
+  return [
   {
     q: "How does the free preview work?",
-    a: "Upload a photo of your dog or cat and pick one of three styles. AI creates the portrait and shows it in a frame in about 20 seconds. You get two free previews and only pay if you order.",
+    a: "Upload a photo of your dog or cat and pick one of three styles. AI creates the portrait and shows it in a frame. You get two free previews and only pay if you order.",
   },
   {
     q: "What do I get for $99?",
@@ -20,23 +24,25 @@ const FAQ = [
   },
   {
     q: "What is the 2-pack?",
-    a: "Two framed portraits for $149, for example one for each of you. The digital file can be added to either option for $15 and is never pre-selected.",
+    a: "For $149, get two 12×16-inch copies of the same portrait, with the same frame and delivery address. The digital file can be added to either option for $15 and is never pre-selected.",
   },
   {
     q: "Will it arrive in time for Valentine's Day?",
-    a: "Delivery times are estimates from our production partner and carriers. You'll see the estimated delivery date at checkout. If you're unsure, email viking@posterlab.ai before you order and we'll tell you whether it will arrive in time.",
+    a: cutoffSnapshot().faqDelivery,
   },
   {
     q: "What if I order late?",
-    a: "Every order includes a printable Gift Reveal the moment you check out, so you have something to give on the day even if the framed portrait is still on its way.",
+    a: "Every order includes a printable Gift Reveal PDF once payment is confirmed and the file is ready, so you have something to give on the day even if the framed portrait is still on its way.",
   },
   {
     q: "What if it arrives damaged?",
     a: "Email a photo within 14 days of delivery and we'll send a free replacement. Because every portrait is made to order from your photo, we don't accept returns for a change of mind.",
   },
-];
+  ];
+}
 
 export default function ValentinesPetPortraitPage() {
+  const FAQ = valentineFaq();
   return (
     <main className="mx-auto max-w-3xl px-5 py-10">
       <JsonLd
@@ -47,24 +53,26 @@ export default function ValentinesPetPortraitPage() {
       />
       <JsonLd
         data={productJsonLd(
-          "A framed 12×16-inch portrait of their dog or cat for Valentine's Day. See the finished portrait free in about 20 seconds, then order it framed.",
+          "A framed 12×16-inch portrait of their dog or cat for Valentine's Day. See the finished portrait free, then order it framed.",
         )}
       />
       <JsonLd data={faqJsonLd(FAQ)} />
 
       <h1 className="font-serif text-h1 text-balance lg:text-h1-lg">A framed pet portrait for Valentine&apos;s Day</h1>
-      <p className="mt-3 text-lg text-umber">Their favorite face, on the wall by February 14.</p>
+      <p className="mt-3 text-lg text-umber">Their favorite face, framed for $99. Free US shipping.</p>
 
-      <Link
-        href="/create"
+      <FunnelLink
+        href="/create?style=royal"
         className="mt-4 inline-flex min-h-[54px] items-center justify-center rounded-ui bg-ink px-6 text-[17px] font-semibold text-paper transition-colors hover:bg-ink-hover"
       >
         Preview their portrait free
-      </Link>
+      </FunnelLink>
       <AiDisclosure className="mt-3" />
+      <p className="mt-2 text-small text-umber">$99 framed, 12×16″, free US shipping</p>
+      <DeliveryNote className="mt-2" />
 
       <p className="mt-6 text-umber">
-        $99 framed · $149 for two · free US shipping. Upload one photo, see the finished portrait in about 20 seconds,
+        Order two matching copies for $149. Upload one photo, preview your portrait,
         and only pay when you love it.
       </p>
 
@@ -95,7 +103,7 @@ export default function ValentinesPetPortraitPage() {
             <tr className="border-t border-rule">
               <th className="py-2 pr-4 text-left font-semibold">Delivery</th>
               <td className="py-2 text-umber">
-                You&apos;ll see the estimated delivery date at checkout and get tracking by email when it ships.
+                Order by January 27, 2027 if you want the framed portrait before Valentine&apos;s Day. Typical arrival is about 5–10 business days. Dates are estimates, not a guaranteed arrival day.
               </td>
             </tr>
             <tr className="border-b border-rule">
@@ -109,7 +117,7 @@ export default function ValentinesPetPortraitPage() {
       <section className="mt-8" aria-label="Gift Reveal">
         <h2 className="font-serif text-h2">Something to give on the day</h2>
         <p className="mt-2 text-umber">
-          Every order includes a printable Gift Reveal the moment you check out. Print it, fold it, put it in an
+          Every order includes a printable Gift Reveal PDF once payment is confirmed and the file is ready. Print it, fold it, put it in an
           envelope — it&apos;s how they find out, even before the box shows up.
         </p>
       </section>
@@ -127,12 +135,12 @@ export default function ValentinesPetPortraitPage() {
       </section>
 
       <div className="mt-10">
-        <Link
-          href="/create"
+        <FunnelLink
+          href="/create?style=royal"
           className="inline-flex min-h-[54px] items-center justify-center rounded-ui bg-ink px-6 text-[17px] font-semibold text-paper transition-colors hover:bg-ink-hover"
         >
           Preview their portrait free
-        </Link>
+        </FunnelLink>
       </div>
     </main>
   );

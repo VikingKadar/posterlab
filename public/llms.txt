@@ -4,14 +4,14 @@ Posterlab turns a photo of your dog or cat into a framed 12×16-inch portrait, p
 
 ## What Posterlab is
 
-- A small design studio from Sweden (PosterLab AB, Stockholm).
+- A small design studio from Sweden (PosterLab AB, Fornuddsvägen 91, Sweden).
 - One product: custom framed pet portraits, dogs and cats only.
 - You see a free preview of the finished portrait before you pay. Two free previews per person, no account needed.
 
 ## How it works
 
 1. Pick one of three styles and upload a photo of your dog or cat.
-2. AI creates a portrait from your photo. You see it in its frame in about 20 seconds.
+2. AI creates a portrait from your photo. You see it in its frame before you pay.
 3. You approve the exact preview, pay, and we print and frame that same image in the USA and ship it free with tracking.
 
 ## The three styles
@@ -24,21 +24,23 @@ Posterlab turns a photo of your dog or cat into a framed 12×16-inch portrait, p
 
 - $99: one framed 12×16-inch portrait, free US shipping.
 - $114: one framed portrait plus the high-resolution digital file.
-- $149: two framed portraits (2-pack).
+- $149: two identical framed copies in the same finish sent to one US address.
 - $164: 2-pack plus the digital file.
 
-The digital file is never pre-selected at checkout.
+The digital file is never pre-selected PDF after payment is confirmed and the PDF is ready.
 
 ## Facts
 
 - Printed on matte gallery paper in a wood frame, Black or Natural Oak.
 - Printed and framed in the USA by our US production partner; ships from within the United States.
-- Free US shipping with tracking, all 50 states.
+- Free US shipping with tracking, all 50 states. Checkout does not add a separate shipping charge.
+- Printed and framed in 2–3 business days, then shipped in the USA in 2–5 business days. Typical arrival is about 5–10 business days.
+- Order by January 27, 2027 if you want the framed portrait before Valentine's Day. That date is a planning cutoff, not a guaranteed arrival day. From January 28 through February 3, framed orders are planned to arrive after Valentine's Day and include a printable Gift Reveal PDF.
 - Every order includes a printable Gift Reveal at checkout.
 - If a portrait arrives damaged or misprinted, email a photo within 14 days for a free replacement.
 - You can cancel for a full refund within 1 hour of ordering.
 - Unpurchased photos and previews are deleted within 72 hours; purchased photos are deleted 30 days after delivery.
-- Made with AI from your photo. Your photo is sent to Google Gemini with storage turned off and is never used to train AI models.
+- Made with AI from your photo. Your photo is sent to Google Gemini with storage turned off for generation.
 
 ## Key pages
 
@@ -51,9 +53,15 @@ The digital file is never pre-selected at checkout.
 - [The Royal](/styles/the-royal)
 - [Valentine's pet portrait gift](/valentines-pet-portrait)
 - [Custom pet portrait guide](/custom-pet-portrait-guide)
+- [Single framed portrait](/products/custom-pet-portrait-single)
+- [Single with digital file](/products/custom-pet-portrait-single-digital)
+- [Two matching portraits](/products/custom-pet-portrait-two-pack)
+- [Two matching portraits with digital file](/products/custom-pet-portrait-two-pack-digital)
 - [About](/about)
+- [Contact](/contact)
+- [Order status](/order-status)
 - [Shipping & Returns](/shipping-returns)
 - [Privacy Policy](/privacy)
 - [Terms of Service](/terms)
 
-Contact: viking@posterlab.ai
+Contact: support@posterlab.com

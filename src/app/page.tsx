@@ -1,18 +1,33 @@
-import Link from "next/link";
+import type { Metadata } from "next";
+import Image from "next/image";
 import { AiDisclosure } from "@/components/ai-disclosure";
+import { DeliveryNote } from "@/components/delivery-note";
 import { FaqSection } from "@/components/faq-section";
+import { FunnelLink } from "@/components/funnel-link";
+import { PackageLinks } from "@/components/package-links";
 import { TrustTable } from "@/components/trust-table";
 import { WallFrame } from "@/components/wall-frame";
-import { copy, fillCopy } from "@/lib/copy";
+import { copy } from "@/lib/copy";
 import { faqEntries } from "@/lib/content";
-import { orderByDateLabel } from "@/lib/env";
 import { faqJsonLd, JsonLd, organizationJsonLd, productJsonLd } from "@/lib/seo";
-import { publicStyles } from "@/lib/styles";
+import { COMPANY, SUPPORT_EMAIL } from "@/lib/site-config";
+import { isStyleId, publicStyles } from "@/lib/styles";
 
-export default function HomePage() {
+export const metadata: Metadata = {
+  alternates: { canonical: "/" },
+};
+
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ style?: string | string[]; angle?: string | string[] }>;
+}) {
+  const params = await searchParams;
+  const rawStyle = Array.isArray(params.style) ? params.style[0] : params.style;
+  const heroStyle = isStyleId(rawStyle) ? rawStyle : "royal";
   const styles = publicStyles();
-  const orderByDate = orderByDateLabel();
-  const supportEmail = process.env.SUPPORT_EMAIL || "hello@posterlab.ai";
+  const hero = styles.find((style) => style.id === heroStyle) ?? styles.find((style) => style.id === "royal")!;
+  const createHref = `/create?style=${hero.id}`;
 
   return (
     <main>
@@ -27,22 +42,24 @@ export default function HomePage() {
             <span className="font-serif text-price font-medium tabular-nums">$99</span>
             <span className="text-small text-umber">framed, 12×16″, free US shipping</span>
           </p>
-          <Link
-            href="/create"
+          <FunnelLink
+            href={createHref}
             className="mt-3 flex h-[54px] touch-manipulation items-center justify-center rounded-ui bg-ink text-[17px] font-semibold text-paper transition-colors duration-150 hover:bg-ink-hover lg:max-w-sm"
           >
             {copy.hero.cta_primary}
-          </Link>
+          </FunnelLink>
           <AiDisclosure className="mt-2.5 lg:max-w-sm" />
+          <DeliveryNote className="mt-3 lg:max-w-sm" />
         </div>
-        <div className="order-last lg:order-first">
+        <div className="order-last mt-4 lg:order-first lg:mt-0">
           <WallFrame
-            src="/images/hero-royal.jpg"
-            alt="A black framed royal-style portrait of a golden retriever hanging on a warm gallery wall. Sample framed portrait."
+            src={`/images/sample-${hero.id}.webp`}
+            alt={`Sample portrait in ${hero.name} style.`}
             frame="black"
-            width={160}
+            width={190}
             eager
           />
+          <p className="mt-1 text-center text-small text-umber">Example portrait · {copy.catalog.caption}</p>
         </div>
       </section>
 
@@ -72,20 +89,17 @@ export default function HomePage() {
         <p className="mt-2 max-w-[60ch] text-umber">{copy.styles.section_subtitle}</p>
         <div className="mt-6 grid gap-4 md:grid-cols-3">
           {styles.map((style) => (
-            <Link
+            <FunnelLink
               key={style.id}
               href={`/create?style=${style.id}`}
               className="group block border border-rule bg-white p-5 transition-colors hover:border-ink"
             >
-              <div
-                className="mb-4 h-24"
-                aria-hidden="true"
-                style={{ background: `linear-gradient(140deg, ${style.swatch.from}, ${style.swatch.to})` }}
-              />
+              <Image src={"/images/sample-" + style.id + ".webp"} alt={style.name + " sample portrait"}
+                width={360} height={480} className="mb-4 w-full" />
               <h3 className="font-serif text-[24px]">{style.name}</h3>
               <p className="mt-1 text-small text-burgundy">{style.tagline}</p>
               <p className="mt-2 text-small text-umber">{style.description}</p>
-            </Link>
+            </FunnelLink>
           ))}
         </div>
       </section>
@@ -103,22 +117,22 @@ export default function HomePage() {
         </ul>
       </section>
 
-      <TrustTable founderName="Viking" supportEmail={supportEmail} />
+      <div className="px-5">
+        <PackageLinks />
+      </div>
+      <TrustTable founderName={COMPANY.founderName} supportEmail={SUPPORT_EMAIL} />
 
       <FaqSection />
 
       <section className="border-t border-rule px-5 py-14 text-center">
         <h2 className="mx-auto max-w-2xl font-serif text-h2 text-balance lg:text-h2-lg">{copy.bottom_cta.title}</h2>
-        <Link
-          href="/create"
+        <FunnelLink
+          href="/create?style=royal"
           className="mt-4 inline-flex min-h-[54px] items-center justify-center rounded-ui bg-ink px-6 text-[17px] font-semibold text-paper transition-colors hover:bg-ink-hover"
         >
           {copy.bottom_cta.button}
-        </Link>
+        </FunnelLink>
         <p className="mt-3 text-small text-umber">{copy.bottom_cta.note}</p>
-        <p className="mt-2 text-small text-umber">
-          {fillCopy(copy.hero.deadline_note, { ORDER_BY_DATE: orderByDate })}
-        </p>
       </section>
     </main>
   );

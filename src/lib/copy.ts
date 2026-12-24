@@ -13,3 +13,10 @@ export function fillCopy(template: string, values: Record<string, string | numbe
 export const copyValues = {
   MAX_UPLOAD_MB,
 };
+
+export function previewCount(count: number | null): string {
+  if (count === null) return "";
+  const upload = copy.create.upload;
+  if (!count) return upload.none_left;
+  return count === 1 ? upload.one_left : fillCopy(upload.previews_left, { PREVIEWS_LEFT: count });
+}

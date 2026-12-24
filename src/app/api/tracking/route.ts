@@ -1,3 +1,4 @@
+import { analyticsUrl, scrubAnalyticsUrls } from "@/lib/analytics-url";
 import { NextResponse } from "next/server";
 import { AppError } from "@/lib/errors";
 import { clientIp, jsonError } from "@/lib/http";
@@ -34,10 +35,11 @@ export async function POST(request: Request) {
     const distinctId = typeof body.distinct_id === "string" ? body.distinct_id.slice(0, 80) : "";
     if (!distinctId) throw new AppError("distinct_id is required.", 400);
 
-    const url = typeof body.url === "string" && /^https?:\/\//.test(body.url) ? body.url.slice(0, 2048) : undefined;
-    const referrer = typeof body.referrer === "string" ? body.referrer.slice(0, 2048) : undefined;
+    const url = typeof body.url === "string" && /^https?:\/\//.test(body.url) ? analyticsUrl(body.url.slice(0, 2048)) : undefined;
+    const referrer = typeof body.referrer === "string" ? analyticsUrl(body.referrer.slice(0, 2048), true) : undefined;
     const attribution = sanitizeAttribution(body.attribution);
     const properties = sanitizeClientProperties(event, body.properties);
+    scrubAnalyticsUrls(properties);
     if (event === "landing_view") {
       if (attribution.utm_source) properties.utm_source = String(attribution.utm_source);
       if (attribution.utm_medium) properties.utm_medium = String(attribution.utm_medium);

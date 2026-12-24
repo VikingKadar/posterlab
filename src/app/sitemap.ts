@@ -1,9 +1,11 @@
+import { offers } from "@/lib/catalog";
 import type { MetadataRoute } from "next";
 import { siteUrl } from "@/lib/seo";
 
 const PATHS = [
   "/",
   "/create",
+  ...offers.map((offer) => offer.path),
   "/about",
   "/shipping-returns",
   "/terms",
@@ -15,6 +17,8 @@ const PATHS = [
   "/styles/the-royal",
   "/valentines-pet-portrait",
   "/custom-pet-portrait-guide",
+  "/contact",
+  "/order-status",
 ];
 
 export default function sitemap(): MetadataRoute.Sitemap {

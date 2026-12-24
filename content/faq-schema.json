@@ -7,7 +7,7 @@
       "name": "How long does delivery take?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Most Posterlab orders arrive within {{DELIVERY_WINDOW}} of ordering. Every portrait is printed and framed to order in the USA, then shipped free with tracking to any US address. For Valentine's Day, order by {{ORDER_BY_DATE}}. Ordering later? You still get a printable Gift Reveal instantly, so there is something to give on the day."
+        "text": "Portraits are printed and framed to order in the USA in 2–3 business days, then shipped with free US tracking. Typical arrival is about 5–10 business days after you order. Order by January 27, 2027 if you want the framed portrait before Valentine's Day. That date is a planning cutoff, not a guaranteed delivery promise. A printable Gift Reveal PDF is included with every order."
       }
     },
     {
@@ -15,7 +15,7 @@
       "name": "How does the free preview work?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Upload a photo of your dog or cat and choose one of three styles. Our AI turns the photo into a portrait and shows it in a frame, usually in about 20 seconds. You get two free previews. You only pay if you order, and we print exactly the image you approved, without the watermark."
+        "text": "Upload a photo of your dog or cat and choose one of three styles. Our AI turns the photo into a portrait and shows it in a frame. You get two free previews. You only pay if you order, and we print exactly the image you approved, without the watermark."
       }
     },
     {
@@ -55,7 +55,7 @@
       "name": "What happens to my photo?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Posterlab uses your photo only to make your portrait. If you don't order, your photo and preview are deleted automatically within 72 hours. If you do order, we keep them for 30 days so we can print, ship and fix any problem with your order, then we delete them for good."
+        "text": "Posterlab uses your photo to create your portrait. If you don’t order, our retention policy covers up to 72 hours for the upload and preview. If you order, we keep them for 30 days after delivery to help with order support."
       }
     },
     {

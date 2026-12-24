@@ -5,6 +5,7 @@ import { breadcrumbJsonLd, faqJsonLd, JsonLd } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: "Custom Pet Portrait Guide: How It Works, What It Costs | Posterlab",
+  alternates: { canonical: "/custom-pet-portrait-guide" },
   description:
     "The honest guide to custom pet portraits: see the finished portrait before you pay, get it printed and framed in the USA for $99, or compare framed services, digital apps and hand-painted commissions.",
 };
@@ -16,33 +17,33 @@ const FAQ = [
   },
   {
     q: "How much does a custom pet portrait cost?",
-    a: "$99 for one framed 12×16-inch portrait with free US shipping, $114 with the digital file, $149 for two framed portraits, and $164 for two plus the digital file.",
+    a: "$99 for one framed 12×16-inch portrait with free US shipping, $114 with the digital file, $149 for two matching framed copies shipped to one address, and $164 for two plus the digital file.",
   },
   {
     q: "How long does a preview take?",
-    a: "About 20 seconds after you upload a photo and pick a style.",
+    a: "Timing varies with your connection and photo. Keep the preview page open while your portrait is being created.",
   },
   {
     q: "Is the portrait painted by hand?",
-    a: "No. It's made with AI from your photo, then printed and framed in the USA. Nobody paints it by hand, which is why you can see it in seconds before you pay.",
+    a: "No. It's made with AI from your photo, then printed and framed in the USA. You can preview it free before you pay.",
   },
   {
     q: "What happens to my photo?",
-    a: "It's used only to make your portrait. Unpurchased photos and previews are deleted within 72 hours; purchased photos are kept 30 days for printing and support, then deleted.",
+    a: "It's used only to make your portrait. Unpurchased photos and previews are deleted within 72 hours; purchased photos are kept for 30 days after delivery, then deleted.",
   },
   {
     q: "Can I get a refund?",
-    a: "You can cancel for a full refund within 1 hour of ordering. After that the portrait is being made to order. If it arrives damaged or misprinted, we send a free replacement within 14 days.",
+    a: "You can cancel for a full refund within 1 hour of ordering. After that the portrait is being made to order. If it arrives damaged or misprinted, send us a photo within 14 days of delivery for a free replacement.",
   },
 ];
 
 const COMPARISON = [
   {
     name: "Posterlab",
-    see: "Free 20-second preview, you approve the exact image",
-    print: "12×16\" framed print, made in the USA",
+    see: "Free preview, you approve the exact image",
+    print: "12×16\" portrait, printed and framed in the USA",
     price: "$99 framed · $149 2-pack",
-    speed: "Preview in seconds",
+    speed: "Varies",
   },
   {
     name: "Wait-for-proof framed services",
@@ -80,7 +81,7 @@ export default function CustomPetPortraitGuidePage() {
 
       <h1 className="font-serif text-h1 text-balance lg:text-h1-lg">Custom pet portraits, answered honestly</h1>
       <p className="mt-3 text-lg text-umber">
-        The short answer: with Posterlab you see the finished portrait before you pay — in about 20 seconds.
+        The short answer: with Posterlab you see the finished portrait before you pay.
       </p>
 
       <Link
@@ -111,6 +112,16 @@ export default function CustomPetPortraitGuidePage() {
         </ol>
       </section>
 
+      <section className="mt-8" aria-label="Choosing a photo and size">
+        <h2 className="font-serif text-h2">Before you order</h2>
+        <div className="mt-4 space-y-4 text-umber">
+          <p><strong className="text-ink">Can I see the portrait before I pay?</strong> Yes. Upload a photo, pick a style, and preview the finished portrait in a Black or Natural Oak frame. Two free previews are included. You pay only if you order.</p>
+          <p><strong className="text-ink">What photo works best?</strong> Use a sharp daylight photo with the camera at your pet&apos;s eye level and the whole face visible. Avoid dark, blurry or heavily filtered shots.</p>
+          <p><strong className="text-ink">How large is 12×16 on the wall?</strong> The framed portrait is 12 inches wide and 16 inches tall, about the size of a large magazine page held upright. It arrives ready to hang.</p>
+          <p><strong className="text-ink">What if the frame is still on the way?</strong> Every order includes a printable Gift Reveal PDF after payment is confirmed, so you can give something on the day even if the framed portrait is still in transit.</p>
+        </div>
+      </section>
+
       <section className="mt-8" aria-label="Pricing">
         <h2 className="font-serif text-h2">What it costs</h2>
         <ul className="mt-4 border-b border-rule text-umber">
@@ -121,7 +132,7 @@ export default function CustomPetPortraitGuidePage() {
             <strong className="text-ink">$114</strong> — one framed portrait plus the high-resolution digital file
           </li>
           <li className="border-t border-rule py-2">
-            <strong className="text-ink">$149</strong> — two framed portraits (2-pack)
+            <strong className="text-ink">$149</strong> — two copies of the same portrait in the same frame finish, shipped to one US address
           </li>
           <li className="border-t border-rule py-2">
             <strong className="text-ink">$164</strong> — 2-pack plus the digital file

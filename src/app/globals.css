@@ -77,3 +77,93 @@
   aspect-ratio: 3 / 4;
   object-fit: cover;
 }
+
+.preview-layout {
+  container: preview / inline-size;
+  overflow-wrap: anywhere;
+}
+
+.purchase-strip {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+main:has(.purchase-strip) :is(input, button, a) {
+  scroll-margin-bottom: calc(10rem + env(safe-area-inset-bottom));
+}
+
+@container preview (width < 20rem) {
+  .frame-options { grid-template-columns: 1fr; }
+  .package-choice {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: 0.25rem;
+  }
+  .package-choice > span:last-child { grid-column: 2; }
+  .purchase-strip { position: static; }
+}
+
+/* Keep controls reachable on landscape phones and with larger text. */
+@media (max-height: 28rem) {
+  .purchase-strip { position: static; }
+}
+
+.markdown-body,
+.markdown-body p,
+.markdown-body li {
+  overflow-wrap: anywhere;
+}
+
+.markdown-body .table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.markdown-body table {
+  width: 100%;
+}
+
+.markdown-body th,
+.markdown-body td {
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: manual;
+  white-space: normal;
+}
+
+@media (max-width: 40rem) {
+  .markdown-body table,
+  .markdown-body thead,
+  .markdown-body tbody,
+  .markdown-body tr,
+  .markdown-body th,
+  .markdown-body td {
+    display: block;
+    width: 100%;
+  }
+
+  .markdown-body thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .markdown-body tr {
+    border-top: 1px solid var(--color-rule);
+    padding: 0.75rem 0;
+  }
+
+  .markdown-body td {
+    border: 0;
+    padding: 0.2rem 0;
+  }
+
+  .markdown-body td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+}

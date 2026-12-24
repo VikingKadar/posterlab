@@ -36,8 +36,11 @@ export function frontmatterField(markdown: string, key: string): string | undefi
   return match?.[1]?.trim();
 }
 
-export function markdownToHtml(markdown: string): string {
-  const body = stripFrontmatter(markdown);
+export function markdownToHtml(markdown: string, options?: { skipTitle?: string }): string {
+  let body = stripFrontmatter(markdown);
+  if (options?.skipTitle) {
+    body = body.replace(new RegExp(`^#\\s+${options.skipTitle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\n+`), "");
+  }
   const lines = body.split(/\r?\n/);
   const out: string[] = [];
   let list: "ul" | "ol" | null = null;
@@ -70,15 +73,18 @@ export function markdownToHtml(markdown: string): string {
         rows.push((lines[i] ?? "").trim().split("|").map((cell) => cell.trim()).filter((cell) => cell !== ""));
         i += 1;
       }
-      out.push('<table class="w-full border-collapse text-sm"><thead><tr>');
+      out.push('<div class="table-wrap"><table class="w-full min-w-0 border-collapse text-sm"><thead><tr>');
       for (const cell of header) out.push(`<th class="border-b border-rule px-2 py-2 text-left font-semibold">${inline(cell)}</th>`);
       out.push("</tr></thead><tbody>");
       for (const row of rows) {
         out.push("<tr>");
-        for (const cell of row) out.push(`<td class="border-b border-hairline px-2 py-2 align-top">${inline(cell)}</td>`);
+        row.forEach((cell, index) => {
+          const label = header[index] ? ` data-label="${escapeHtml(header[index] ?? "")}"` : "";
+          out.push(`<td class="border-b border-hairline px-2 py-2 align-top"${label}>${inline(cell)}</td>`);
+        });
         out.push("</tr>");
       }
-      out.push("</tbody></table>");
+      out.push("</tbody></table></div>");
       continue;
     }
 

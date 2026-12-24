@@ -1,7 +1,18 @@
 "use client";
 
+import { analyticsUrl } from "@/lib/analytics-url";
 import {
-  ATTRIBUTION_KEYS,
+  FIRST_TOUCH_COOKIE,
+  LAST_TOUCH_COOKIE,
+  hasCampaignSignal,
+  mergeTouches,
+  parseTouch,
+  serializeTouch,
+  touchFromSearch,
+  type AttributionState,
+  type TouchSnapshot,
+} from "@/lib/attribution";
+import {
   META_EVENT_MAP,
   sanitizeAttribution,
   type Attribution,
@@ -9,6 +20,8 @@ import {
 } from "@/lib/tracking-events";
 
 const ATTR_KEY = "posterlab_attribution";
+const FIRST_KEY = "posterlab_attr_first";
+const LAST_KEY = "posterlab_attr_last";
 const VISITOR_KEY = "posterlab_visitor_id";
 const LANDING_KEY = "posterlab_landing_fired";
 
@@ -42,27 +55,51 @@ export function getVisitorId(): string {
   }
 }
 
-/** Capture utm_* / fbclid once per browser tab at landing_view. */
-export function captureAttributionFromLocation(): Attribution {
-  if (typeof window === "undefined") return {};
-  const params = new URLSearchParams(window.location.search);
-  const raw: Record<string, string | number> = {};
-  for (const key of ATTRIBUTION_KEYS) {
-    const value = params.get(key);
-    if (value) raw[key] = value;
-  }
-  if (raw.fbclid) raw.fbclid_ts = Date.now();
-  const attribution = sanitizeAttribution(raw);
+function readStoredTouch(key: string, cookieName: string): TouchSnapshot {
   try {
-    window.sessionStorage.setItem(ATTR_KEY, JSON.stringify(attribution));
+    const stored = window.localStorage.getItem(key);
+    if (stored) return parseTouch(stored);
+  } catch {
+    // Ignore storage failures.
+  }
+  const cookie = document.cookie.split(";").map((part) => part.trim()).find((part) => part.startsWith(`${cookieName}=`));
+  if (!cookie) return {};
+  return parseTouch(decodeURIComponent(cookie.slice(cookieName.length + 1)));
+}
+
+function writeTouch(key: string, cookieName: string, touch: TouchSnapshot): void {
+  const value = serializeTouch(touch);
+  try {
+    window.localStorage.setItem(key, value);
+    window.sessionStorage.setItem(ATTR_KEY, JSON.stringify(sanitizeAttribution(touch)));
   } catch {
     // Private browsing may disable storage; attribution is best-effort only.
   }
-  return attribution;
+  document.cookie = `${cookieName}=${encodeURIComponent(value)}; Path=/; Max-Age=${60 * 60 * 24 * 90}; SameSite=Lax`;
+}
+
+/** Capture utm_*, fbclid, style and angle. First touch stays; last touch updates on a new campaign signal. */
+export function captureAttributionFromLocation(): Attribution {
+  if (typeof window === "undefined") return {};
+  const incoming = touchFromSearch(window.location.search, window.location.pathname);
+  const merged = mergeTouches(readStoredTouch(FIRST_KEY, FIRST_TOUCH_COOKIE), readStoredTouch(LAST_KEY, LAST_TOUCH_COOKIE), incoming);
+  if (hasCampaignSignal(merged.firstTouch)) writeTouch(FIRST_KEY, FIRST_TOUCH_COOKIE, merged.firstTouch);
+  if (hasCampaignSignal(merged.lastTouch) || hasCampaignSignal(incoming)) writeTouch(LAST_KEY, LAST_TOUCH_COOKIE, merged.lastTouch);
+  return sanitizeAttribution(merged.lastTouch);
+}
+
+export function getAttributionState(): AttributionState {
+  if (typeof window === "undefined") return { firstTouch: {}, lastTouch: {} };
+  return {
+    firstTouch: readStoredTouch(FIRST_KEY, FIRST_TOUCH_COOKIE),
+    lastTouch: readStoredTouch(LAST_KEY, LAST_TOUCH_COOKIE),
+  };
 }
 
 export function getAttribution(): Attribution {
   if (typeof window === "undefined") return {};
+  const last = getAttributionState().lastTouch;
+  if (Object.keys(last).length > 0) return sanitizeAttribution(last);
   try {
     const raw = window.sessionStorage.getItem(ATTR_KEY);
     return raw ? sanitizeAttribution(JSON.parse(raw) as unknown) : {};
@@ -133,8 +170,8 @@ export function trackBrowserEvent(
     event_id: eventId,
     distinct_id: getVisitorId(),
     properties,
-    url: window.location.href,
-    referrer: document.referrer || undefined,
+    url: analyticsUrl(window.location.href),
+    referrer: analyticsUrl(document.referrer, true),
     attribution: getAttribution(),
   };
   const body = JSON.stringify(payload);
@@ -167,7 +204,7 @@ export function trackLandingViewOnce(): void {
   }
   captureAttributionFromLocation();
   trackBrowserEvent("landing_view", {
-    path: window.location.pathname,
-    referrer: document.referrer || undefined,
+    path: analyticsUrl(window.location.pathname),
+    referrer: analyticsUrl(document.referrer, true),
   });
 }

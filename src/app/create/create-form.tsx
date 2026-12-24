@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { copy, fillCopy } from "@/lib/copy";
-import { downscaleImageFile } from "@/lib/client-resize";
+import { copy, fillCopy, previewCount } from "@/lib/copy";
+import { preparePhoto } from "@/lib/client-resize";
 import type { StyleId, PublicStyle } from "@/lib/styles";
 import { trackBrowserEvent, getVisitorId } from "@/lib/tracking-client";
 import { DemandFallback } from "@/components/demand-fallback";
@@ -17,25 +18,28 @@ type StartedResponse = {
   code?: string;
 };
 
-const ACCEPTED_EXTENSION = /\.(jpe?g|png|webp|heic|heif)$/i;
-const ACCEPTED_MIME = /^image\/(jpeg|png|webp|heic|heif)$/i;
-
 export function CreateForm({
+  offerSlug,
   styles,
   initialStyleId,
   previewsLeft: initialPreviewsLeft,
   turnstileSiteKey,
   maxUploadMb,
 }: {
+  offerSlug?: string;
   styles: PublicStyle[];
   initialStyleId: StyleId | null;
-  previewsLeft: number;
+  previewsLeft: number | null;
   turnstileSiteKey: string;
   maxUploadMb: number;
 }) {
   const router = useRouter();
   const [styleId, setStyleId] = useState<StyleId | "">(initialStyleId ?? "");
-  const [file, setFile] = useState<File | null>(null);
+  const [photo, setPhoto] = useState<Awaited<ReturnType<typeof preparePhoto>>>(null);
+  const [preparing, setPreparing] = useState(false);
+  const attempt = useRef(0);
+  const upload = copy.create.upload;
+  const file = photo?.file;
   const [previewsLeft, setPreviewsLeft] = useState(initialPreviewsLeft);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -46,7 +50,12 @@ export function CreateForm({
 
   useEffect(() => {
     if (!turnstileSiteKey) return;
-    if (document.querySelector("script[data-turnstile]")) return;
+    if (document.querySelector("script[data-turnstile]")) {
+      const service = (window as Window & { turnstile?: { render: (node: Element) => void } }).turnstile;
+      const container = document.querySelector(".cf-turnstile");
+      if (service && container && !container.childElementCount) service.render(container);
+      return;
+    }
     const script = document.createElement("script");
     script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js";
     script.async = true;
@@ -61,11 +70,13 @@ export function CreateForm({
     const style = styles.find((item) => item.id === initialStyleId);
     if (!style) return;
     trackBrowserEvent("style_selected", { style: style.id, preselected: true });
-    const timer = window.setTimeout(() => {
-      document.getElementById("upload")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 180);
-    return () => window.clearTimeout(timer);
   }, [initialStyleId, styles]);
+
+  useEffect(() => () => {
+    if (photo?.thumbnail) URL.revokeObjectURL(photo.thumbnail);
+  }, [photo]);
+
+  useEffect(() => () => { attempt.current++; }, []);
 
   function chooseStyle(next: StyleId) {
     if (next === styleId) return;
@@ -79,29 +90,22 @@ export function CreateForm({
   }
 
   async function acceptFile(candidate: File | undefined) {
+    if (!candidate || submitting) return;
+    const id = ++attempt.current;
     setError(null);
-    if (!candidate) return;
-    if (!ACCEPTED_MIME.test(candidate.type) && !ACCEPTED_EXTENSION.test(candidate.name)) {
-      setError(fillCopy(copy.create.upload.formats, { MAX_UPLOAD_MB: maxUploadMb }));
-      setFile(null);
+    setPhoto(null);
+    setPreparing(true);
+    const result = await preparePhoto(candidate, maxUploadMb * 1024 * 1024).catch(() => null);
+    if (attempt.current !== id) {
+      if (result?.thumbnail) URL.revokeObjectURL(result.thumbnail);
       return;
     }
-    if (candidate.size > maxUploadMb * 1024 * 1024) {
-      // Try a client-side downscale for browser-decodable images before rejecting.
-      const resized = await downscaleImageFile(candidate);
-      if (resized && resized.size <= maxUploadMb * 1024 * 1024) {
-        const name = candidate.name.replace(/\.[^.]+$/, "") + ".jpg";
-        setFile(new File([resized], name, { type: "image/jpeg" }));
-        return;
-      }
-      setError(`Photos need to be ${maxUploadMb} MB or smaller.`);
-      setFile(null);
-      return;
-    }
-    setFile(candidate);
+    setPreparing(false);
+    if (!result) setError(upload.prepare_error);
+    setPhoto(result);
   }
 
-  function onDrop(event: DragEvent<HTMLDivElement>) {
+  function onDrop(event: DragEvent<HTMLButtonElement>) {
     event.preventDefault();
     setDragging(false);
     notePhotoStarted("drop");
@@ -111,6 +115,7 @@ export function CreateForm({
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
+    if (preparing || submitting || previewsLeft === 0 || budgetBlocked) return;
     const form = event.currentTarget;
     if (!styleId) {
       setError(copy.styles.section_subtitle);
@@ -141,159 +146,95 @@ export function CreateForm({
         converted_heic: Boolean(upload?.convertedHeic ?? upload?.converted_heic),
         size_kb: upload?.sizeKb ?? upload?.size_kb ?? Math.round(file.size / 1024),
       });
-      router.push(`/preview/${payload.id}`);
+      router.push(`/preview/${payload.id}` + (offerSlug ? "?offer=" + offerSlug : ""));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not start a preview.");
       setSubmitting(false);
+      // A token may have been consumed before upload validation failed.
+      const service = (window as Window & { turnstile?: { reset: () => void } }).turnstile;
+      if (turnstileSiteKey && service) service.reset();
     }
   }
 
-  const noPreviewsLeft = previewsLeft <= 0;
-
   return (
-    <form className="space-y-7" onSubmit={onSubmit}>
-      <section aria-labelledby="style-heading">
-        <h2 id="style-heading" className="font-serif text-h2">
-          {copy.create.style_step_title}
-        </h2>
-        <fieldset className="mt-4 grid gap-3 sm:grid-cols-3">
-          <legend className="sr-only">Choose a style</legend>
-          {styles.map((style) => {
-            const selectedCard = style.id === styleId;
-            return (
-              <label
-                key={style.id}
-                className={`cursor-pointer border bg-white p-4 transition-colors has-checked:border-ink has-checked:ring-1 has-checked:ring-ink ${
-                  selectedCard ? "border-ink ring-1 ring-ink" : "border-rule hover:border-ink"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="style"
-                  value={style.id}
-                  checked={selectedCard}
-                  onChange={() => chooseStyle(style.id)}
-                  className="sr-only"
-                />
-                <div
-                  className="mb-3 h-16"
-                  aria-hidden="true"
-                  style={{ background: `linear-gradient(140deg, ${style.swatch.from}, ${style.swatch.to})` }}
-                />
-                <span className="block font-semibold">{style.name}</span>
-                <span className="mt-1 block text-small text-umber">{style.tagline}</span>
-              </label>
-            );
-          })}
-        </fieldset>
-      </section>
+    <form className="mt-3 space-y-3 md:mt-6 md:space-y-6" onSubmit={onSubmit}>
+      <fieldset disabled={submitting}>
+        <legend className="w-full">
+          <span className="flex flex-wrap items-baseline justify-between gap-x-2">
+            <span className="font-serif text-[1.4rem] leading-tight">{copy.create.style_step_title}</span>
+            <span className="text-small text-umber">{copy.create.samples}</span>
+          </span>
+        </legend>
+        <div className="mt-2 grid grid-cols-3 gap-2 sm:gap-4">
+          {styles.map((style) => (
+            <label key={style.id} className="min-w-0 cursor-pointer text-center has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-burgundy">
+              <input type="radio" name="style" value={style.id} className="peer sr-only"
+                checked={styleId === style.id} onChange={() => chooseStyle(style.id)} />
+              <Image src={"/images/sample-" + style.id + ".webp"} alt="" width={300} height={400}
+                priority sizes="(max-width: 640px) 30vw, 196px"
+                className="aspect-square w-full object-cover object-[50%_35%] peer-checked:ring-2 peer-checked:ring-burgundy peer-checked:ring-offset-2 sm:aspect-[4/5]" />
+              <span className="mt-1.5 block text-small leading-tight [overflow-wrap:anywhere] peer-checked:font-semibold peer-checked:text-burgundy">
+                {style.name}
+              </span>
+            </label>
+          ))}
+        </div>
+        {styleId && <p className="mt-1.5 text-small text-umber" aria-live="polite">{copy.create.style_notes[styleId]}</p>}
+      </fieldset>
 
-      <section id="upload" aria-labelledby="upload-heading" className="scroll-mt-16">
-        <p className="text-small text-umber">
-          {fillCopy(copy.create.upload.previews_left, { PREVIEWS_LEFT: previewsLeft })}
-        </p>
-        <h2 id="upload-heading" className="mt-2 font-serif text-h2">
-          {copy.create.upload.title}
-        </h2>
-
-        {budgetBlocked ? (
-          <DemandFallback source="preview_create" />
-        ) : (
+      <section id="upload" aria-labelledby="upload-heading">
+        <h2 id="upload-heading" className="font-serif text-[1.4rem] leading-tight">{upload.title}</h2>
+        {budgetBlocked ? <DemandFallback source="preview_create" /> : (
           <>
-            <div
-              className={`mt-4 flex cursor-pointer flex-col items-center gap-1 rounded-ui border border-dashed bg-white px-5 py-7 text-center ${
-                dragging ? "border-burgundy" : file ? "border-ink" : "border-ink/30"
-              }`}
+            <button type="button"
+              className={`ph-no-capture mt-2 flex min-h-14 w-full items-center justify-center gap-3 rounded-ui border border-dashed px-3 py-1 font-semibold ${dragging ? "border-burgundy bg-linen" : "border-umber bg-white"}`}
+              disabled={submitting || previewsLeft === 0}
               onClick={() => inputRef.current?.click()}
-              onDragOver={(event) => {
-                event.preventDefault();
-                setDragging(true);
-              }}
-              onDragLeave={() => setDragging(false)}
-              onDrop={onDrop}
+              onDragOver={(event) => { event.preventDefault(); setDragging(true); }}
+              onDragLeave={() => setDragging(false)} onDrop={onDrop}
+              aria-describedby="photo-formats"
             >
-              <p className="font-semibold">{file ? file.name : copy.create.upload.dropzone}</p>
-              <p className="text-small text-umber">{fillCopy(copy.create.upload.formats, { MAX_UPLOAD_MB: maxUploadMb })}</p>
-              <button
-                className="mt-2 inline-flex min-h-11 items-center rounded-ui border border-ink px-4 font-medium text-ink"
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  inputRef.current?.click();
-                }}
-              >
-                {file ? "Choose another photo" : copy.create.upload.button}
-              </button>
-              <input
-                ref={inputRef}
-                className="sr-only"
-                type="file"
-                name="photo"
-                accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  notePhotoStarted("picker");
-                }}
-                onChange={(event) => void acceptFile(event.target.files?.[0])}
-              />
-            </div>
-
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <article className="rounded-ui border border-rule bg-white p-4">
-                <h3 className="font-semibold">{copy.create.upload.best_results_title}</h3>
-                <ul className="mt-2 list-disc pl-5 text-small text-umber">
-                  {copy.create.upload.best_results.map((item) => (
-                    <li key={item}>{item}</li>
-                  ))}
-                </ul>
-              </article>
-              <article className="rounded-ui border border-rule bg-white p-4">
-                <h3 className="font-semibold">{copy.create.upload.avoid_title}</h3>
-                <ul className="mt-2 list-disc pl-5 text-small text-umber">
-                  {copy.create.upload.avoid.map((item) => (
-                    <li key={item}>{item}</li>
-                  ))}
-                </ul>
-              </article>
-            </div>
-
-            <p className="mt-4 text-small text-umber">{copy.create.upload.privacy_promise}</p>
-
-            {turnstileSiteKey ? (
-              <div className="mt-4 min-h-[68px]">
-                <div className="cf-turnstile" data-sitekey={turnstileSiteKey} data-theme="light" />
-              </div>
-            ) : null}
-
-            {error ? (
-              <p className="mt-4 rounded-ui bg-white p-3 text-error" role="alert">
-                {error}
-              </p>
-            ) : null}
-
-            {noPreviewsLeft ? (
-              <div className="mt-4 rounded-ui border-l-4 border-burgundy bg-linen p-3" role="status">
-                <p>{copy.create.preview.title}</p>
-              </div>
-            ) : null}
-
-            <div className="mt-5 flex flex-col gap-2 text-center">
-              <button
-                className="min-h-14 w-full rounded-ui bg-ink text-[17px] font-semibold text-paper transition-colors hover:bg-ink-hover disabled:opacity-70"
-                type="submit"
-                disabled={submitting || noPreviewsLeft || !styleId || !file}
-              >
-                {submitting ? "Starting your preview…" : copy.hero.cta_primary}
-              </button>
-              <p className="text-small text-umber">{copy.hero.cta_microcopy}</p>
-            </div>
+              {photo?.thumbnail && (
+                // This is a private local object URL, never sent through the image optimizer.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img className="ph-no-capture size-12 object-contain" src={photo.thumbnail} alt="" />
+              )}
+              <span aria-live="polite">
+                {preparing ? upload.preparing : file ? upload.selected : upload.button}
+              </span>
+            </button>
+            <input ref={inputRef} className="ph-no-capture hidden" type="file" name="photo"
+              accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
+              onClick={() => notePhotoStarted("picker")}
+              onChange={(event) => {
+                void acceptFile(event.target.files?.[0]);
+                event.target.value = "";
+              }} />
+            {photo && !photo.thumbnail && <p className="text-small text-umber">{upload.heic_note}</p>}
+            {turnstileSiteKey && (
+              <div className="cf-turnstile mt-2" data-sitekey={turnstileSiteKey} data-theme="light" data-size="flexible" />
+            )}
+            {error && <p className="mt-2 text-error" role="alert">{error}</p>}
+            <button type="submit" aria-describedby="create-ai"
+              className="mt-3 min-h-12 w-full rounded-ui bg-ink px-3 font-semibold text-paper hover:bg-ink-hover disabled:cursor-not-allowed disabled:opacity-70"
+              disabled={submitting || preparing || previewsLeft === 0 || !styleId || !file}>
+              {submitting ? upload.starting : upload.submit}
+            </button>
+            <p id="create-ai" className="mt-1 text-center text-small leading-5 text-umber">{upload.reassurance}</p>
+            <p className="mt-1 text-center text-small font-medium" role="status">{previewCount(previewsLeft)}</p>
+            <p id="photo-formats" className="mt-4 text-small leading-5 text-umber">
+              {fillCopy(upload.formats, { MAX_UPLOAD_MB: maxUploadMb })}
+            </p>
+            <p className="mt-1 text-small text-umber">{upload.dropzone}</p>
+            <details className="mt-2 border-t border-rule text-small text-umber">
+              <summary className="min-h-11 cursor-pointer py-3 font-semibold">{upload.best_results_title}</summary>
+              <ul className="list-disc pl-5">
+                {upload.best_results.map((item) => <li key={item}>{item}</li>)}
+                {upload.avoid.map((item) => <li key={item}>{upload.avoid_title} {item.toLowerCase()}</li>)}
+              </ul>
+            </details>
           </>
         )}
-        {budgetBlocked && error ? (
-          <p className="mt-4 rounded-ui bg-white p-3 text-error" role="alert">
-            {error}
-          </p>
-        ) : null}
       </section>
     </form>
   );

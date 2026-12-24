@@ -17,18 +17,18 @@ proposals_need_ok:
 | **Where we ship** | the United States only (all 50 states), free shipping with tracking |
 | **Shipping cost** | Free |
 | **Printing & framing** | 2–3 business days, in the USA |
-| **Delivery** | Each portrait is printed and framed to order in the USA. You'll see the estimated delivery date at checkout and get tracking by email when it ships. |
+| **Delivery** | Each portrait is printed and framed to order in the USA. Timing varies with production and transit. |
 | **Tracking** | Emailed as soon as it ships |
-| **Valentine's Day** | Ordering for Valentine's Day? Email us before you order and we'll tell you whether it will arrive in time. |
+| **Valentine's Day** | Order by January 27, 2027 if you want the framed portrait before Valentine's Day. Delivery dates are estimates, not a guaranteed arrival day. From January 28 through February 3, framed orders are planned to arrive after Valentine's Day and include a printable Gift Reveal PDF. |
 | **Damaged or misprinted** | Free replacement. Tell us within 14 days |
 
 ## Ordering for Valentine's Day
 
-Every portrait is printed and framed to order, so timing matters. Ordering for Valentine's Day? Email us before you order and we'll tell you whether it will arrive in time. Every order comes with a printable Gift Reveal the moment you check out, so you have something to give on the day. The framed portrait follows.
+Every portrait is printed and framed to order, so timing matters. Order by January 27, 2027 if you want the framed portrait before Valentine's Day. Typical production is 2–3 business days and typical US transit is 2–5 business days, so arrival is usually about 5–10 business days after you order. These dates are estimates based on typical production and shipping, not a guaranteed arrival day. From January 28 through February 3 we keep selling framed portraits; those orders are planned to arrive after Valentine's Day. Every order comes with a printable Gift Reveal PDF once payment is confirmed and the file is ready, so you have something to give on the day.
 
 ## Tracking your order
 
-You'll get an email with a tracking link when your portrait ships. You can also check its status any time at [Track Order](/track) with your order number and email.
+You'll get an email with a tracking link when your portrait ships. You can also check [order status](/order-status) with your order number and checkout email.
 
 ## Damaged or misprinted portraits
 

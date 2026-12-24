@@ -109,10 +109,21 @@ export type PreviewJob = {
   refundId?: string;
   /** Stripe payment intent id used for cancellation refunds. */
   paymentIntentId?: string | null;
+  expectedDelivery?: string;
   orderTracking?: {
     purchaseEventId?: string;
     meta?: { status: "sent" | "failed" | "skipped"; sentAt?: string };
     posthog?: { status: "sent" | "failed" | "skipped"; sentAt?: string };
+  };
+  orderEmail?: {
+    status: "sent" | "stored" | "skipped" | "failed";
+    provider: "resend" | "local" | "none";
+    path?: string;
+    sentAt?: string;
+  };
+  attribution?: {
+    firstTouch?: Record<string, string | number | undefined>;
+    lastTouch?: Record<string, string | number | undefined>;
   };
 };
 
@@ -144,6 +155,8 @@ export type PublicPreview = {
   digitalFileReady: boolean;
   orderSelection: OrderSelection | null;
   needsReview: boolean;
+  purchaseEventId: string | null;
+  expectedDelivery: string | null;
 };
 
 export type IntegrationStatus = {

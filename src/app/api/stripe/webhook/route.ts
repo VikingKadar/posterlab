@@ -48,7 +48,12 @@ export async function POST(request: Request) {
 
   let selection;
   try {
-    selection = parseOrderSelection({ frame: meta.frame, pack: meta.pack, digital_bump: meta.digital_bump });
+    selection = parseOrderSelection({
+      frame: meta.frame,
+      pack: meta.pack,
+      digital_bump: meta.digital_bump,
+      digital_only: meta.digital_only,
+    });
   } catch {
     return NextResponse.json({ error: "Checkout metadata has an invalid product selection." }, { status: 400 });
   }

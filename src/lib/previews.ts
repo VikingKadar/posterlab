@@ -142,6 +142,7 @@ export async function retryPreview(
 ): Promise<void> {
   const job = await readJob(id);
   if (!job) throw new AppError("Preview not found.", 404);
+  if (Date.parse(job.deleteAfter) <= Date.now()) throw new AppError("Preview expired.", 410);
   if (job.status === "ready") return;
   if (job.status === "queued") return;
   const age = Date.now() - Date.parse(job.updatedAt);

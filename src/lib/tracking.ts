@@ -6,6 +6,7 @@ import {
   type Attribution,
   type TrackingEventName,
 } from "@/lib/tracking-events";
+import { metaCapiEnabled } from "@/lib/env";
 import { stripQuery } from "@/server/meta-capi";
 
 export type TrackingPropertyValue = string | number | boolean | string[] | number[];
@@ -228,7 +229,8 @@ export async function sendPostHog(input: TrackingEventInput): Promise<"sent" | "
 
 export async function sendMetaCapi(input: TrackingEventInput): Promise<"sent" | "skipped" | "failed"> {
   const config = trackingConfig();
-  if (!config.metaPixelId || !config.metaToken) return "skipped";
+  // CAPI stays stubbed until META_CAPI_ENABLED=true and a real token is provided.
+  if (!metaCapiEnabled() || !config.metaPixelId || !config.metaToken) return "skipped";
   const payload = buildMetaCapiPayload({
     event: input.event,
     eventId: input.eventId ?? "",

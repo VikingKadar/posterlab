@@ -52,3 +52,25 @@ export async function downscaleImageFile(file: File, maxEdge = CLIENT_MAX_EDGE, 
     if (url) URL.revokeObjectURL(url);
   }
 }
+
+/** A small HEIC can still be converted on the server when this browser can't display it. */
+export async function preparePhoto(candidate: File, maxBytes: number) {
+  const heic = /^image\/hei[cf]$/i.test(candidate.type) || /\.hei[cf]$/i.test(candidate.name);
+  if (!candidate.size || (!heic && !/^image\/(jpeg|png|webp)$/i.test(candidate.type) &&
+      !/\.(jpe?g|png|webp)$/i.test(candidate.name))) return null;
+
+  let file = candidate;
+  if (file.size > maxBytes) {
+    const resized = await downscaleImageFile(file);
+    if (!resized || resized.size > maxBytes) return null;
+    file = new File([resized], "portrait.jpg", { type: "image/jpeg" });
+  }
+  const thumbnail = URL.createObjectURL(file);
+  try {
+    await loadImage(thumbnail);
+    return { file, thumbnail };
+  } catch {
+    URL.revokeObjectURL(thumbnail);
+    return heic && file === candidate ? { file, thumbnail: null } : null;
+  }
+}

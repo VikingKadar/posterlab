@@ -106,6 +106,7 @@ describe("PR #3 fixes, proven against the previously failing repro", () => {
   it("D: Meta Purchase carries fbp/fbc/ip/user agent and a failed send is never marked sent", async () => {
     vi.stubEnv("META_PIXEL_ID", "1");
     vi.stubEnv("META_CAPI_ACCESS_TOKEN", "t");
+    vi.stubEnv("META_CAPI_ENABLED", "true");
     const bodies: string[] = [];
     vi.stubGlobal(
       "fetch",
@@ -187,7 +188,7 @@ describe("PR #3 fixes, proven against the previously failing repro", () => {
     const r = await onCheckoutCompleted(paid(id, "cs_OLD"));
     expect(r.ok).toBe(true);
     const after = (await readJob(id))!;
-    expect(after.checkout!.selection).toEqual({ frame: "black", pack: "single", digitalBump: false });
+    expect(after.checkout!.selection).toEqual({ frame: "black", pack: "single", digitalBump: false, digitalOnly: false });
     expect(after.checkout!.sessionId).toBe("cs_OLD");
     expect(await findJobByCheckoutSession("cs_OLD")).not.toBeNull();
   });
@@ -220,6 +221,7 @@ describe("PR #3 fixes, proven against the previously failing repro", () => {
     vi.stubEnv("POSTHOG_API_KEY", "phc_test");
     vi.stubEnv("META_PIXEL_ID", "1");
     vi.stubEnv("META_CAPI_ACCESS_TOKEN", "t");
+    vi.stubEnv("META_CAPI_ENABLED", "true");
     const posthogCalls: string[] = [];
     const metaCalls: string[] = [];
     vi.stubGlobal(

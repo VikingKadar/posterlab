@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "growth:build": "vite-node --config vitest.config.ts scripts/build-growth.ts"
   },
   "dependencies": {
     "@google/genai": "^3.12.0",
