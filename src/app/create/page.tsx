@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { findOffer } from "@/lib/catalog";
 import { CreateForm } from "@/app/create/create-form";
+import { DeliveryNote } from "@/components/delivery-note";
 import { copy } from "@/lib/copy";
 import { MAX_UPLOAD_MB } from "@/lib/uploads";
 import { formatUsd } from "@/lib/product";
@@ -10,7 +11,7 @@ import { isStyleId, publicStyles } from "@/lib/styles";
 export async function generateMetadata({
   searchParams,
 }: {
-  searchParams: Promise<{ style?: string | string[]; offer?: string }>;
+  searchParams: Promise<{ style?: string | string[]; offer?: string; angle?: string }>;
 }): Promise<Metadata> {
   const params = await searchParams;
   const style = Array.isArray(params.style) ? params.style[0] : params.style;
@@ -18,17 +19,17 @@ export async function generateMetadata({
   if (style || params.offer) {
     return { title: "Preview Your Pet Free", robots: { index: false, follow: true }, alternates: { canonical: "/create" } };
   }
-  return { title: "Preview Your Pet Free" };
+  return { title: "Preview Your Pet Free", alternates: { canonical: "/create" } };
 }
 
 export default async function CreatePage({
   searchParams,
 }: {
-  searchParams: Promise<{ style?: string | string[]; offer?: string }>;
+  searchParams: Promise<{ style?: string | string[]; offer?: string; angle?: string }>;
 }) {
   const params = await searchParams;
   const rawStyle = Array.isArray(params.style) ? params.style[0] : params.style;
-  const initialStyleId = isStyleId(rawStyle) ? rawStyle : null;
+  const initialStyleId = isStyleId(rawStyle) ? rawStyle : "royal";
   const styles = publicStyles();
 
   const offer = findOffer(params.offer);
@@ -41,6 +42,7 @@ export default async function CreatePage({
       <p className="mt-1 text-small font-semibold tabular-nums">
         {offer ? offer.shortName + " · " + formatUsd(offer.price) + " · Free US shipping" : copy.create.upload.price_anchor}
       </p>
+      <DeliveryNote className="mt-2" />
       <CreateForm
         key={initialStyleId + ":" + offer?.slug}
         offerSlug={offer?.slug}

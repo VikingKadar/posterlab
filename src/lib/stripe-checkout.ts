@@ -5,6 +5,7 @@ import { readJob, withJobLock, writeJob } from "@/lib/jobs";
 import { parseOrderSelection, quoteOrder, selectionEquals, type OrderSelection } from "@/lib/product";
 import { shippingFromStripeFields } from "@/lib/shipping";
 import { getStyle } from "@/lib/styles";
+import { flattenAttributionForStripe, type AttributionState } from "@/lib/attribution";
 import { dispatchTrackingEvent, newEventId } from "@/lib/tracking";
 import { sanitizeAttribution, type Attribution } from "@/lib/tracking-events";
 import type { ShippingAddress } from "@/lib/types";
@@ -53,6 +54,8 @@ function stripeMetadata(
   eventId: string,
   amountCents: number,
   attribution: Attribution,
+  attributionState?: AttributionState,
+  tracking?: CheckoutTrackingContext,
 ): Record<string, string> {
   const metadata: Record<string, string> = {
     preview_id: previewId,
@@ -60,12 +63,22 @@ function stripeMetadata(
     frame: selection.frame,
     pack: selection.pack,
     digital_bump: String(selection.digitalBump),
+    digital_only: String(Boolean(selection.digitalOnly)),
     event_id: eventId,
     order_total_cents: String(amountCents),
   };
-  for (const [key, value] of Object.entries(attribution)) {
-    if (value !== undefined && value !== null) metadata[key] = String(value).slice(0, 500);
+  const flattened = attributionState
+    ? flattenAttributionForStripe(attributionState)
+    : Object.fromEntries(
+        Object.entries(attribution)
+          .filter(([, value]) => value !== undefined && value !== null)
+          .map(([key, value]) => [key, String(value).slice(0, 500)]),
+      );
+  for (const [key, value] of Object.entries(flattened)) {
+    if (value && key.length <= 40 && value.length <= 500) metadata[key] = value;
   }
+  if (tracking?.fbp) metadata.fbp = tracking.fbp.slice(0, 500);
+  if (tracking?.fbc) metadata.fbc = tracking.fbc.slice(0, 500);
   return metadata;
 }
 
@@ -78,6 +91,7 @@ export async function createCheckoutForPreview(input: {
   origin: string;
   selection?: unknown;
   attribution?: unknown;
+  attributionState?: AttributionState;
   trackingContext?: CheckoutTrackingContext;
 }): Promise<CheckoutResponse> {
   const initial = await readJob(input.previewId);
@@ -135,7 +149,16 @@ export async function createCheckoutForPreview(input: {
         // already expired or completed — nothing to close
       }
     }
-    const metadata = stripeMetadata(initial.id, initial.styleId, selection, eventId, quote.amountCents, attribution);
+    const metadata = stripeMetadata(
+      initial.id,
+      initial.styleId,
+      selection,
+      eventId,
+      quote.amountCents,
+      attribution,
+      input.attributionState,
+      input.trackingContext,
+    );
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
       success_url: `${base}/success?session_id={CHECKOUT_SESSION_ID}`,
@@ -184,6 +207,12 @@ export async function createCheckoutForPreview(input: {
       amountCents: quote.amountCents,
       tracking: input.trackingContext,
     };
+    if (input.attributionState) {
+      fresh.attribution = {
+        firstTouch: input.attributionState.firstTouch,
+        lastTouch: input.attributionState.lastTouch,
+      };
+    }
     fresh.updatedAt = new Date().toISOString();
     await writeJob(fresh);
 
@@ -271,6 +300,7 @@ export async function onCheckoutCompleted(session: Stripe.Checkout.Session): Pro
       frame: meta.frame ?? job.checkout.selection.frame,
       pack: meta.pack ?? job.checkout.selection.pack,
       digital_bump: meta.digital_bump ?? String(job.checkout.selection.digitalBump),
+      digital_only: meta.digital_only ?? String(Boolean(job.checkout.selection.digitalOnly)),
     });
   } catch {
     return { ok: false, retry: false, error: "Checkout metadata has an invalid product selection." };

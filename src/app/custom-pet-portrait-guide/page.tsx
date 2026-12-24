@@ -5,6 +5,7 @@ import { breadcrumbJsonLd, faqJsonLd, JsonLd } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: "Custom Pet Portrait Guide: How It Works, What It Costs | Posterlab",
+  alternates: { canonical: "/custom-pet-portrait-guide" },
   description:
     "The honest guide to custom pet portraits: see the finished portrait before you pay, get it printed and framed in the USA for $99, or compare framed services, digital apps and hand-painted commissions.",
 };
@@ -109,6 +110,16 @@ export default function CustomPetPortraitGuidePage() {
             </span>
           </li>
         </ol>
+      </section>
+
+      <section className="mt-8" aria-label="Choosing a photo and size">
+        <h2 className="font-serif text-h2">Before you order</h2>
+        <div className="mt-4 space-y-4 text-umber">
+          <p><strong className="text-ink">Can I see the portrait before I pay?</strong> Yes. Upload a photo, pick a style, and preview the finished portrait in a Black or Natural Oak frame. Two free previews are included. You pay only if you order.</p>
+          <p><strong className="text-ink">What photo works best?</strong> Use a sharp daylight photo with the camera at your pet&apos;s eye level and the whole face visible. Avoid dark, blurry or heavily filtered shots.</p>
+          <p><strong className="text-ink">How large is 12×16 on the wall?</strong> The framed portrait is 12 inches wide and 16 inches tall, about the size of a large magazine page held upright. It arrives ready to hang.</p>
+          <p><strong className="text-ink">What if the frame is still on the way?</strong> Every order includes a printable Gift Reveal PDF after payment is confirmed, so you can give something on the day even if the framed portrait is still in transit.</p>
+        </div>
       </section>
 
       <section className="mt-8" aria-label="Pricing">

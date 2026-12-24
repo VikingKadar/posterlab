@@ -1,4 +1,6 @@
 import { buildArteloCreateOrder, createArteloOrder, type ArteloOrderResult } from "@/lib/artelo";
+import { expectedDeliveryWindow } from "@/lib/cutoff";
+import { sendOrderConfirmationEmail } from "@/lib/email";
 import { sendOrderTracking } from "@/lib/fulfillment";
 import { buildGiftRevealPdf } from "@/lib/gift-reveal";
 import { posterlabOrderId } from "@/lib/ids";
@@ -38,6 +40,12 @@ export function createFulfillmentRunners(deps: FulfillmentRunnerDeps = {}): Reco
       const job = await read(order.previewId);
       if (!job) throw new Error("JOB_NOT_FOUND");
       await track(job);
+      const emailResult = await sendOrderConfirmationEmail(job);
+      job.orderEmail = { ...emailResult, sentAt: new Date().toISOString() };
+      job.expectedDelivery = job.checkout?.selection.digitalOnly
+        ? "Digital file available after payment is confirmed."
+        : expectedDeliveryWindow(job.paidAt ? new Date(job.paidAt) : new Date()).text;
+      await write(job);
     },
     gift_pdf: async (order) => {
       const job = await read(order.previewId);
@@ -74,6 +82,11 @@ export function createFulfillmentRunners(deps: FulfillmentRunnerDeps = {}): Reco
         if (job.artelo || job.cancelledAt || job.fulfillmentStatus === "cancelled") return;
         const style = getStyle(job.styleId);
         const selection = job.checkout?.selection ?? { frame: "black", pack: "single", digitalBump: false };
+        if (selection.digitalOnly) {
+          job.fulfillmentStatus = "ordered";
+          await write(job);
+          return;
+        }
         const quote = quoteOrder(selection, style?.name);
         const artworkUrl = signedPrintUrl(job.id);
         const createdAt = job.paidAt ?? new Date().toISOString();

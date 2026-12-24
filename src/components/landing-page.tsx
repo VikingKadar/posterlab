@@ -1,6 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { AiDisclosure } from "@/components/ai-disclosure";
+import { DeliveryNote } from "@/components/delivery-note";
+import { FunnelLink } from "@/components/funnel-link";
 import {
   breadcrumbJsonLd,
   faqJsonLd,
@@ -30,19 +32,21 @@ export function LandingPage({ slug, content }: { slug: LandingSlug; content: Lan
       <p className="mt-3 text-lg text-umber">{content.subhead}</p>
       {content.price_anchor ? <p className="mt-2 text-small text-umber">{content.price_anchor}</p> : null}
 
-      <Link
+      <FunnelLink
         href={ctaHref}
         className="mt-4 inline-flex min-h-[54px] items-center justify-center rounded-ui bg-ink px-6 text-[17px] font-semibold text-paper transition-colors hover:bg-ink-hover"
       >
         {content.cta}
-      </Link>
+      </FunnelLink>
       <AiDisclosure className="mt-3" />
+      <p className="mt-2 text-small text-umber">$99 framed, 12×16″, free US shipping</p>
+      <DeliveryNote className="mt-2" />
 
       <figure className="mt-6 max-w-xs">
         <Image width={320} height={427} className="w-full"
           src={"/images/sample-" + (styleId ?? (slug === "custom-cat-portrait" ? "scandinavian" : "gallery")) + ".webp"}
           alt={content.h1 + " sample"} />
-        <figcaption className="mt-1 text-small text-umber">Sample AI portrait</figcaption>
+        <figcaption className="mt-1 text-small text-umber">Example portrait</figcaption>
       </figure>
 
       {content.intro ? <p className="mt-8 text-umber">{content.intro}</p> : null}
@@ -125,12 +129,12 @@ export function LandingPage({ slug, content }: { slug: LandingSlug; content: Lan
       ) : null}
 
       <div className="mt-10">
-        <Link
+        <FunnelLink
           href={ctaHref}
           className="inline-flex min-h-[54px] items-center justify-center rounded-ui bg-ink px-6 text-[17px] font-semibold text-paper transition-colors hover:bg-ink-hover"
         >
           {content.cta}
-        </Link>
+        </FunnelLink>
       </div>
     </main>
   );

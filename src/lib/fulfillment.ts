@@ -1,6 +1,8 @@
 import { buildArteloCreateOrder, createArteloOrder } from "@/lib/artelo";
 import { publicOrigin } from "@/lib/env";
 import { safeErrorMessage } from "@/lib/errors";
+import { expectedDeliveryWindow } from "@/lib/cutoff";
+import { sendOrderConfirmationEmail } from "@/lib/email";
 import { buildGiftRevealPdf } from "@/lib/gift-reveal";
 import { posterlabOrderId } from "@/lib/ids";
 import { readJob, withJobLock, writeJob } from "@/lib/jobs";
@@ -25,7 +27,7 @@ export async function sendOrderTracking(job: PreviewJob): Promise<void> {
   const selection = job.checkout.selection;
   const style = getStyle(job.styleId);
   const quote = quoteOrder(selection, style?.name);
-  const eventId = job.orderTracking?.purchaseEventId ?? newEventId();
+  const eventId = job.orderTracking?.purchaseEventId ?? job.checkout?.eventId ?? newEventId();
   const origin = publicOrigin();
   const visitor = job.visitorId || job.sessionId;
   const tracking = job.checkout.tracking ?? {};
@@ -161,9 +163,21 @@ export async function fulfillPaidPreview(input: {
     job.updatedAt = nowIso;
     await writeJob(job);
 
+    job.expectedDelivery = paidSelection.digitalOnly
+      ? "Digital file available after payment is confirmed."
+      : expectedDeliveryWindow(new Date(job.paidAt ?? sessionPaidAt)).text;
+    await writeJob(job);
+
     // The sale is a fact even if Topaz or Artelo is down. Fire Meta Purchase + PostHog
     // immediately and independently of the print pipeline, before any upscale/order work.
     await sendOrderTracking(job);
+    try {
+      const emailResult = await sendOrderConfirmationEmail(job);
+      job.orderEmail = { ...emailResult, sentAt: new Date().toISOString() };
+      await writeJob(job);
+    } catch (error) {
+      console.error("[email] order confirmation failed", error instanceof Error ? error.message : "unknown");
+    }
 
     try {
       const originalBytes = await readDataFile(job.originalPreview.relativePath);
@@ -202,6 +216,14 @@ export async function fulfillPaidPreview(input: {
         };
         job.updatedAt = new Date().toISOString();
         await writeJob(job);
+      }
+
+      if (paidSelection.digitalOnly) {
+        job.fulfillmentStatus = "ordered";
+        job.fulfillmentError = undefined;
+        job.updatedAt = new Date().toISOString();
+        await writeJob(job);
+        return { ok: true, job, duplicate: false };
       }
 
       // 3) Print partner order. Mock unless a key is configured; live only with explicit flag.

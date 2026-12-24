@@ -7,7 +7,7 @@
       "name": "How long does delivery take?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Delivery depends on production and transit time. Every portrait is printed and framed to order in the USA, with free US shipping. We can’t guarantee Valentine’s Day arrival. A printable Gift Reveal is included with every order once payment is confirmed and the PDF is ready."
+        "text": "Portraits are printed and framed to order in the USA in 2–3 business days, then shipped with free US tracking. Typical arrival is about 5–10 business days after you order. Order by January 27, 2027 if you want the framed portrait before Valentine's Day. That date is a planning cutoff, not a guaranteed delivery promise. A printable Gift Reveal PDF is included with every order."
       }
     },
     {
@@ -47,7 +47,7 @@
       "name": "What if my portrait arrives damaged?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "If your frame or print arrives damaged or defective, email a photo of it to viking@posterlab.ai within 14 days of delivery, and Posterlab will send a free replacement. Because every portrait is made to order from your own photo, we can't accept returns for a change of mind."
+        "text": "If your frame or print arrives damaged or defective, email a photo of it to {{SUPPORT_EMAIL}} within 14 days of delivery, and Posterlab will send a free replacement. Because every portrait is made to order from your own photo, we can't accept returns for a change of mind."
       }
     },
     {

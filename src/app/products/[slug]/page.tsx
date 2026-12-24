@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { DeliveryNote } from "@/components/delivery-note";
+import { FunnelLink } from "@/components/funnel-link";
 import { PackageLinks } from "@/components/package-links";
 import { findOffer } from "@/lib/catalog";
 import { copy } from "@/lib/copy";
@@ -36,7 +38,7 @@ export default async function PortraitProduct({ params }: Props) {
             sizes="(min-width: 768px) 500px, 220px"
             className="mx-auto w-[min(100%,29svh)] md:w-full"
           />
-          <figcaption className="mt-1 text-center text-small text-umber">{copy.catalog.caption}</figcaption>
+          <figcaption className="mt-1 text-center text-small text-umber">Example portrait · {copy.catalog.caption}</figcaption>
         </figure>
         <section>
           <h1 className="font-serif text-[2rem] leading-[1.05] text-balance lg:text-h1-lg">{offer.name}</h1>
@@ -46,10 +48,11 @@ export default async function PortraitProduct({ params }: Props) {
           </p>
           <p className="mt-1 text-small text-umber">{offer.description}</p>
           {offer.digital && <p className="mt-1 text-small">{copy.catalog.opt_in}</p>}
-          <Link href={"/create?offer=" + offer.slug} aria-describedby="product-ai"
+          <FunnelLink href={"/create?offer=" + offer.slug + "&style=royal"} aria-describedby="product-ai"
             className="mt-3 flex min-h-12 items-center justify-center rounded-ui bg-ink px-3 text-center font-semibold text-paper hover:bg-ink-hover">
             {copy.catalog.action}
-          </Link>
+          </FunnelLink>
+          <DeliveryNote className="mt-3" />
           <p id="product-ai" className="mt-1 text-small text-umber">{copy.hero.cta_microcopy}</p>
           <p className="mt-4 text-small font-semibold">{publicStorefront() ? copy.catalog.available : copy.catalog.hold}</p>
           <p className="mt-3 text-small text-umber">{copy.catalog.customize}</p>

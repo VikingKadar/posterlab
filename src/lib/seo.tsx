@@ -1,5 +1,6 @@
 import { offers, type PortraitOffer } from "@/lib/catalog";
 import { publicStorefront } from "@/lib/storefront";
+import { SUPPORT_EMAIL } from "@/lib/site-config";
 import type { Metadata } from "next";
 import siteCopy from "../../content/site-copy.json";
 
@@ -62,6 +63,11 @@ export function landingMetadata(content: LandingContent): Metadata {
     title: content.meta_title,
     description: content.meta_description,
     alternates: { canonical: content.path },
+    openGraph: {
+      title: content.meta_title,
+      description: content.meta_description,
+      url: content.path,
+    },
   };
 }
 
@@ -72,10 +78,10 @@ export function organizationJsonLd() {
     name: "Posterlab",
     legalName: "PosterLab AB",
     url: siteUrl(),
-    email: "viking@posterlab.ai",
+    email: SUPPORT_EMAIL,
     contactPoint: {
       "@type": "ContactPoint",
-      email: "viking@posterlab.ai",
+      email: SUPPORT_EMAIL,
       contactType: "customer support",
     },
   };

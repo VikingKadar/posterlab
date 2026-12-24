@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { copy } from "@/lib/copy";
 import { formatUsd, getFrame, quoteOrder } from "@/lib/product";
+import { fireMetaPixelForEvent } from "@/lib/tracking-client";
 import type { PublicPreview } from "@/lib/types";
 
 export function SuccessView({ sessionId }: { sessionId: string }) {
@@ -11,6 +12,7 @@ export function SuccessView({ sessionId }: { sessionId: string }) {
   const [missing, setMissing] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
+  const purchaseFired = useRef(false);
 
   async function cancelOrder() {
     setCancelling(true);
@@ -65,8 +67,20 @@ export function SuccessView({ sessionId }: { sessionId: string }) {
 
   const paid = Boolean(order?.paid);
   const quote = order?.orderSelection ? quoteOrder(order.orderSelection, order.styleName) : null;
-  const frameName = order?.orderSelection ? getFrame(order.orderSelection.frame).name : null;
+  const frameName = order?.orderSelection && !order.orderSelection.digitalOnly ? getFrame(order.orderSelection.frame).name : null;
   const isMock = order?.checkoutMode === "mock";
+
+  useEffect(() => {
+    if (!order?.paid || !order.purchaseEventId || purchaseFired.current) return;
+    purchaseFired.current = true;
+    const value = quote?.valueDollars ?? 0;
+    fireMetaPixelForEvent("order_completed", order.purchaseEventId, {
+      value,
+      currency: "USD",
+      order_id: `pl${order.id}`,
+      content_type: "product",
+    });
+  }, [order, quote?.valueDollars]);
 
   return (
     <div className="mx-auto max-w-3xl px-5 py-10">
@@ -92,12 +106,20 @@ export function SuccessView({ sessionId }: { sessionId: string }) {
             <dl className="mt-3 border-t border-rule">
               <div className="flex justify-between gap-4 border-b border-rule py-2 text-small">
                 <dt className="text-umber">Portrait</dt>
-                <dd>{order.orderSelection?.pack === "two_pack" ? '2-Pack · Two 12×16" framed portraits' : '12×16" framed portrait'}</dd>
+                <dd>{order.orderSelection?.digitalOnly ? "Digital portrait file" : order.orderSelection?.pack === "two_pack" ? '2-Pack · Two 12×16" framed portraits' : '12×16" framed portrait'}</dd>
               </div>
+              {frameName ? (
               <div className="flex justify-between gap-4 border-b border-rule py-2 text-small">
                 <dt className="text-umber">Frame</dt>
                 <dd>{frameName}</dd>
               </div>
+              ) : null}
+              {order.expectedDelivery ? (
+              <div className="flex justify-between gap-4 border-b border-rule py-2 text-small">
+                <dt className="text-umber">Delivery</dt>
+                <dd>{order.expectedDelivery}</dd>
+              </div>
+              ) : null}
               <div className="flex justify-between gap-4 border-b border-rule py-2 text-small">
                 <dt className="text-umber">Digital file</dt>
                 <dd>{order.orderSelection?.digitalBump ? "Included" : "Not included"}</dd>
@@ -124,7 +146,7 @@ export function SuccessView({ sessionId }: { sessionId: string }) {
               <p className="mt-4 rounded-ui bg-linen p-3 text-small text-ink" role="status">
                 Order cancelled &amp; refunded.
               </p>
-            ) : order.artelo ? null : (
+            ) : order.artelo || order.orderSelection?.digitalOnly ? null : (
               <button
                 className="mt-4 inline-flex min-h-11 items-center rounded-ui border border-ink px-4 text-small font-medium text-ink disabled:opacity-60"
                 type="button"
@@ -158,7 +180,7 @@ export function SuccessView({ sessionId }: { sessionId: string }) {
             ) : (
               <p className="mt-4 text-small opacity-80">Preparing your printable Gift Reveal…</p>
             )}
-            {order.orderSelection?.digitalBump ? (
+            {order.orderSelection?.digitalBump || order.orderSelection?.digitalOnly ? (
               order.digitalFileReady ? (
                 <a className="mt-2 inline-flex min-h-12 items-center rounded-ui border border-white px-5 font-semibold text-white" href={`/api/orders/digital?session_id=${encodeURIComponent(sessionId)}`}>
                   Download Your Digital File

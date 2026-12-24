@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { MockCheckout } from "@/app/checkout/mock/mock-checkout";
+import { DeliveryNote } from "@/components/delivery-note";
 import { copy } from "@/lib/copy";
 import { isJobId } from "@/lib/ids";
 import { readJob } from "@/lib/jobs";
@@ -32,6 +33,7 @@ export default async function MockCheckoutPage({ searchParams }: { searchParams:
         </p>
         <p className="text-small text-umber">{copy.create.checkout.ship_to_note}</p>
         <p className="mt-3 font-serif text-price tabular-nums">{formatUsd(job.checkout.amountCents)}</p>
+        <DeliveryNote className="mt-3" />
       </div>
       <div className="mt-6">
         <MockCheckout previewId={preview} amountCents={job.checkout.amountCents} />

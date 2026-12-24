@@ -3,7 +3,7 @@ import { MarkdownContent } from "@/components/markdown-content";
 import { readPageMarkdown } from "@/lib/content";
 import { frontmatterField } from "@/lib/markdown";
 
-export const metadata: Metadata = { title: "Privacy Policy" };
+export const metadata: Metadata = { title: "Privacy Policy", alternates: { canonical: "/privacy" } };
 
 export default async function PrivacyPage() {
   const source = await readPageMarkdown("privacy.md");

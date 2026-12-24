@@ -19,16 +19,16 @@ proposals_need_ok:
 | **Printing & framing** | 2–3 business days, in the USA |
 | **Delivery** | Each portrait is printed and framed to order in the USA. Timing varies with production and transit. |
 | **Tracking** | Emailed as soon as it ships |
-| **Valentine's Day** | We can’t guarantee Valentine’s Day delivery. Email viking@posterlab.ai for help with timing. |
+| **Valentine's Day** | Order by January 27, 2027 if you want the framed portrait before Valentine's Day. Delivery dates are estimates, not a guaranteed arrival day. From January 28 through February 3, framed orders are planned to arrive after Valentine's Day and include a printable Gift Reveal PDF. |
 | **Damaged or misprinted** | Free replacement. Tell us within 14 days |
 
 ## Ordering for Valentine's Day
 
-Every portrait is printed and framed to order, so timing matters. We can’t guarantee Valentine’s Day delivery. Email viking@posterlab.ai for help with timing. Every order comes with a printable Gift Reveal PDF once payment is confirmed and the file is ready, so you have something to give on the day. The framed portrait follows.
+Every portrait is printed and framed to order, so timing matters. Order by January 27, 2027 if you want the framed portrait before Valentine's Day. Typical production is 2–3 business days and typical US transit is 2–5 business days, so arrival is usually about 5–10 business days after you order. These dates are estimates based on typical production and shipping, not a guaranteed arrival day. From January 28 through February 3 we keep selling framed portraits; those orders are planned to arrive after Valentine's Day. Every order comes with a printable Gift Reveal PDF once payment is confirmed and the file is ready, so you have something to give on the day.
 
 ## Tracking your order
 
-You'll get an email with a tracking link when your portrait ships.
+You'll get an email with a tracking link when your portrait ships. You can also check [order status](/order-status) with your order number and checkout email.
 
 ## Damaged or misprinted portraits
 

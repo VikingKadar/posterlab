@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { copy } from "@/lib/copy";
+import { COMPANY, SUPPORT_EMAIL } from "@/lib/site-config";
 
 const helpLinks = [
   { label: "Portrait packages", href: "/products/custom-pet-portrait-single" },
   { label: "Valentine’s gifts", href: "/valentines-pet-portrait" },
   { label: "About", href: "/about" },
+  { label: "Contact", href: "/contact" },
+  { label: "Order status", href: "/order-status" },
   { label: "Shipping & Returns", href: "/shipping-returns" },
   { label: "Privacy", href: "/privacy" },
   { label: "Terms", href: "/terms" },
@@ -17,7 +20,7 @@ export function SiteFooter() {
         <p className="font-serif text-[22px] font-medium">Posterlab</p>
         <p className="mt-2 max-w-xl text-small text-umber">{copy.footer.tagline}</p>
         <address className="mt-2 text-small text-umber not-italic">
-          PosterLab AB, Fornuddsvägen 91, Sweden · <a href="mailto:viking@posterlab.ai" className="underline">viking@posterlab.ai</a>
+          {COMPANY.legalName}, {COMPANY.street}, {COMPANY.country} · <a href={`mailto:${SUPPORT_EMAIL}`} className="underline">{SUPPORT_EMAIL}</a>
         </address>
         <nav className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-small" aria-label="Footer">
           {helpLinks.map((link) => (

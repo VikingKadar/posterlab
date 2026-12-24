@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { AiDisclosure } from "@/components/ai-disclosure";
+import { DeliveryNote } from "@/components/delivery-note";
+import { FunnelLink } from "@/components/funnel-link";
+import { cutoffSnapshot } from "@/lib/cutoff";
 import { breadcrumbJsonLd, faqJsonLd, JsonLd, productJsonLd } from "@/lib/seo";
 
 export const metadata: Metadata = {
@@ -10,7 +12,8 @@ export const metadata: Metadata = {
     "A framed 12×16-inch portrait of their dog or cat for Valentine's Day. See the finished portrait free, then order it framed for $99.",
 };
 
-const FAQ = [
+function valentineFaq() {
+  return [
   {
     q: "How does the free preview work?",
     a: "Upload a photo of your dog or cat and pick one of three styles. AI creates the portrait and shows it in a frame. You get two free previews and only pay if you order.",
@@ -25,7 +28,7 @@ const FAQ = [
   },
   {
     q: "Will it arrive in time for Valentine's Day?",
-    a: "We can’t guarantee delivery by Valentine’s Day. For help with timing, email viking@posterlab.ai before ordering.",
+    a: cutoffSnapshot().faqDelivery,
   },
   {
     q: "What if I order late?",
@@ -35,9 +38,11 @@ const FAQ = [
     q: "What if it arrives damaged?",
     a: "Email a photo within 14 days of delivery and we'll send a free replacement. Because every portrait is made to order from your photo, we don't accept returns for a change of mind.",
   },
-];
+  ];
+}
 
 export default function ValentinesPetPortraitPage() {
+  const FAQ = valentineFaq();
   return (
     <main className="mx-auto max-w-3xl px-5 py-10">
       <JsonLd
@@ -56,13 +61,15 @@ export default function ValentinesPetPortraitPage() {
       <h1 className="font-serif text-h1 text-balance lg:text-h1-lg">A framed pet portrait for Valentine&apos;s Day</h1>
       <p className="mt-3 text-lg text-umber">Their favorite face, framed for $99. Free US shipping.</p>
 
-      <Link
-        href="/create"
+      <FunnelLink
+        href="/create?style=royal"
         className="mt-4 inline-flex min-h-[54px] items-center justify-center rounded-ui bg-ink px-6 text-[17px] font-semibold text-paper transition-colors hover:bg-ink-hover"
       >
         Preview their portrait free
-      </Link>
+      </FunnelLink>
       <AiDisclosure className="mt-3" />
+      <p className="mt-2 text-small text-umber">$99 framed, 12×16″, free US shipping</p>
+      <DeliveryNote className="mt-2" />
 
       <p className="mt-6 text-umber">
         Order two matching copies for $149. Upload one photo, preview your portrait,
@@ -96,7 +103,7 @@ export default function ValentinesPetPortraitPage() {
             <tr className="border-t border-rule">
               <th className="py-2 pr-4 text-left font-semibold">Delivery</th>
               <td className="py-2 text-umber">
-                Timing varies. Arrival by Valentine&apos;s Day is not guaranteed.
+                Order by January 27, 2027 if you want the framed portrait before Valentine&apos;s Day. Typical arrival is about 5–10 business days. Dates are estimates, not a guaranteed arrival day.
               </td>
             </tr>
             <tr className="border-b border-rule">
@@ -128,12 +135,12 @@ export default function ValentinesPetPortraitPage() {
       </section>
 
       <div className="mt-10">
-        <Link
-          href="/create"
+        <FunnelLink
+          href="/create?style=royal"
           className="inline-flex min-h-[54px] items-center justify-center rounded-ui bg-ink px-6 text-[17px] font-semibold text-paper transition-colors hover:bg-ink-hover"
         >
           Preview their portrait free
-        </Link>
+        </FunnelLink>
       </div>
     </main>
   );

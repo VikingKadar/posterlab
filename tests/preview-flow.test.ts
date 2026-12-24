@@ -112,7 +112,7 @@ describe("preview to paid order", () => {
     expect(checkout.isNew).toBe(true);
     expect(UUID_PATTERN.test(checkout.eventId)).toBe(true);
     const withCheckout = await readJob(created.id);
-    expect(withCheckout?.checkout?.selection).toEqual({ frame: "oak", pack: "single", digitalBump: true });
+    expect(withCheckout?.checkout?.selection).toEqual({ frame: "oak", pack: "single", digitalBump: true, digitalOnly: false });
     expect(withCheckout?.checkout?.amountCents).toBe(11400);
 
     const paid = await fulfillPaidPreview({

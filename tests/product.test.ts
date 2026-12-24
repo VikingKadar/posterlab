@@ -37,7 +37,9 @@ describe("locked Posterlab pricing", () => {
       frame: "black",
       pack: "two_pack",
       digitalBump: true,
+      digitalOnly: false,
     });
+    expect(quoteOrder({ frame: "black", pack: "single", digitalBump: false, digitalOnly: true }).amountCents).toBe(2900);
   });
 
   it("main funnel copy never shows $29, fake hand-painted claims or unqualified Made in USA", () => {

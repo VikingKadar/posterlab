@@ -78,5 +78,9 @@ export function aiPreviewCostUsd(): number {
 }
 
 export function orderByDateLabel(): string {
-  return process.env.NEXT_PUBLIC_ORDER_BY_DATE?.trim() || "February 3";
+  return process.env.NEXT_PUBLIC_ORDER_BY_DATE?.trim() || "January 27, 2027";
+}
+
+export function metaCapiEnabled(): boolean {
+  return process.env.META_CAPI_ENABLED === "true";
 }

@@ -14,12 +14,15 @@ export type OrderSelection = {
   frame: FrameId;
   pack: PackId;
   digitalBump: boolean;
+  /** Hidden $29 file-only order. Never offered in the main package picker. */
+  digitalOnly?: boolean;
 };
 
 export const DEFAULT_ORDER_SELECTION: OrderSelection = {
   frame: "black",
   pack: "single",
   digitalBump: false,
+  digitalOnly: false,
 };
 
 export const FRAME_OPTIONS: readonly {
@@ -102,6 +105,7 @@ export function parseOrderSelection(input: unknown): OrderSelection {
   const rawFrame = record.frame;
   const rawPack = record.pack;
   const rawDigital = record.digitalBump ?? record.digital_bump;
+  const rawDigitalOnly = record.digitalOnly ?? record.digital_only;
 
   const frame = rawFrame === undefined || rawFrame === "" ? "black" : rawFrame;
   if (frame !== "black" && frame !== "oak") {
@@ -122,7 +126,25 @@ export function parseOrderSelection(input: unknown): OrderSelection {
     throw new AppError("The digital file option must be true or false.", 400);
   }
 
-  return { frame, pack, digitalBump };
+  let digitalOnly = false;
+  if (typeof rawDigitalOnly === "boolean") digitalOnly = rawDigitalOnly;
+  else if (rawDigitalOnly === "true" || rawDigitalOnly === "1") digitalOnly = true;
+  else if (
+    rawDigitalOnly === "false" ||
+    rawDigitalOnly === "0" ||
+    rawDigitalOnly === undefined ||
+    rawDigitalOnly === ""
+  ) {
+    digitalOnly = false;
+  } else {
+    throw new AppError("The digital-only option must be true or false.", 400);
+  }
+
+  if (digitalOnly) {
+    return { frame: "black", pack: "single", digitalBump: false, digitalOnly: true };
+  }
+
+  return { frame, pack, digitalBump, digitalOnly: false };
 }
 
 export function serializeSelection(selection: OrderSelection) {
@@ -131,11 +153,18 @@ export function serializeSelection(selection: OrderSelection) {
     pack: selection.pack,
     digital_bump: selection.digitalBump,
     digitalBump: selection.digitalBump,
+    digital_only: Boolean(selection.digitalOnly),
+    digitalOnly: Boolean(selection.digitalOnly),
   };
 }
 
 export function selectionEquals(a: OrderSelection, b: OrderSelection): boolean {
-  return a.frame === b.frame && a.pack === b.pack && a.digitalBump === b.digitalBump;
+  return (
+    a.frame === b.frame &&
+    a.pack === b.pack &&
+    a.digitalBump === b.digitalBump &&
+    Boolean(a.digitalOnly) === Boolean(b.digitalOnly)
+  );
 }
 
 /**
@@ -145,6 +174,28 @@ export function selectionEquals(a: OrderSelection, b: OrderSelection): boolean {
 export function quoteOrder(input: OrderSelection, styleName?: string): OrderQuote {
   const selection = parseOrderSelection(input);
   const styleSuffix = styleName ? ` — ${styleName}` : "";
+
+  if (selection.digitalOnly) {
+    const lines: OrderLine[] = [
+      {
+        id: "digital",
+        name: `High-Resolution Digital Portrait${styleSuffix}`,
+        unitAmountCents: PRODUCT.hiddenDigitalOnlyPriceCents,
+        quantity: 1,
+      },
+    ];
+    return {
+      selection,
+      amountCents: PRODUCT.hiddenDigitalOnlyPriceCents,
+      valueDollars: PRODUCT.hiddenDigitalOnlyPriceCents / 100,
+      currency: "USD",
+      frameCount: 0,
+      arteloUnitPriceDollars: 0,
+      lines,
+      itemNames: lines.map((line) => line.name),
+      itemCount: 1,
+    };
+  }
 
   if (selection.pack === "two_pack") {
     const lines: OrderLine[] = [

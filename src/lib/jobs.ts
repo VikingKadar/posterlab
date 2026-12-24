@@ -125,9 +125,11 @@ export function toPublicPreview(job: PreviewJob, sessionId?: string): PublicPrev
     previewsLeft: Math.max(0, PRODUCT.previewsPerVisitor - (job.previewNum ?? 1)),
     loadTimeMs: job.loadTimeMs ?? null,
     giftRevealReady: Boolean(paid && job.giftReveal),
-    digitalFileReady: Boolean(paid && digitalBump && job.print),
+    digitalFileReady: Boolean(paid && (digitalBump || selection?.digitalOnly) && job.print),
     orderSelection: selection,
     needsReview,
+    purchaseEventId: paid ? job.orderTracking?.purchaseEventId ?? null : null,
+    expectedDelivery: paid ? job.expectedDelivery ?? null : null,
   };
 }
 

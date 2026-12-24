@@ -16,7 +16,8 @@ export async function GET(request: Request) {
     if (!job || !job.paidAt || !job.print) throw new AppError("Your download is not ready yet.", 404);
     // Each paid session sees its own digital entitlement (e.g. a second paid session with digital).
     const session = paidSessionFor(job, sessionId);
-    const digitalBump = session?.selection.digitalBump ?? job.checkout?.selection.digitalBump ?? false;
+    const selection = session?.selection ?? job.checkout?.selection;
+    const digitalBump = Boolean(selection?.digitalBump || selection?.digitalOnly);
     if (!digitalBump) throw new AppError("This order did not include the digital file.", 403);
     const bytes = await readDataFile(job.print.relativePath);
     return new NextResponse(new Uint8Array(bytes), {

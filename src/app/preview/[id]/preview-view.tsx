@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DemandFallback } from "@/components/demand-fallback";
+import { DeliveryNote } from "@/components/delivery-note";
+import { ExitIntentOffer } from "@/components/exit-intent";
 import { findOffer } from "@/lib/catalog";
 import { copy, fillCopy, previewCount } from "@/lib/copy";
 import { formatUsd, FRAME_OPTIONS, getFrame, PACK_IDS, PRODUCT, quoteOrder, type OrderSelection, type FrameId, type PackId } from "@/lib/product";
-import { fireMetaPixelForEvent, getAttribution, trackBrowserEvent } from "@/lib/tracking-client";
+import { fireMetaPixelForEvent, getAttribution, getAttributionState, trackBrowserEvent } from "@/lib/tracking-client";
 import type { PublicPreview } from "@/lib/types";
 
 type CheckoutResult = {
@@ -41,6 +43,7 @@ export function PreviewView({ initial, remaining: initialRemaining, selection, r
   const [frame, setFrame] = useState<FrameId>(selection.frame);
   const [pack, setPack] = useState<PackId>(selection.pack);
   const [digitalBump, setDigitalBump] = useState(selection.digitalBump);
+  const [digitalOnly, setDigitalOnly] = useState(Boolean(selection.digitalOnly));
   const [remaining, setRemaining] = useState(initialRemaining);
   const [manualCopy, setManualCopy] = useState(false);
   const [missing, setMissing] = useState(false);
@@ -57,8 +60,8 @@ export function PreviewView({ initial, remaining: initialRemaining, selection, r
   const working = preview.status === "queued" || preview.status === "processing";
   const trackedGenerated = useRef(false);
   const quote = useMemo(
-    () => quoteOrder({ frame, pack, digitalBump }, preview.styleName),
-    [frame, pack, digitalBump, preview.styleName],
+    () => quoteOrder({ frame, pack, digitalBump, digitalOnly }, preview.styleName),
+    [frame, pack, digitalBump, digitalOnly, preview.styleName],
   );
 
   async function copyRecoveryLink() {
@@ -183,7 +186,10 @@ export function PreviewView({ initial, remaining: initialRemaining, selection, r
           frame,
           pack,
           digitalBump,
+          digitalOnly,
           attribution: getAttribution(),
+          firstTouch: getAttributionState().firstTouch,
+          lastTouch: getAttributionState().lastTouch,
         }),
       });
       const payload = (await response.json()) as CheckoutResult;
@@ -348,6 +354,7 @@ export function PreviewView({ initial, remaining: initialRemaining, selection, r
             <p className="mt-1 text-small text-umber">{checkout.gift_body}</p>
             <p className="mt-2 text-small font-semibold">{checkout.summary.gift_reveal_value}</p>
           </div>
+          <DeliveryNote className="mt-4" />
           <p className="mt-4 text-small text-umber">
             <Link href="/shipping-returns" className="underline underline-offset-4">{checkout.replacement}</Link>
           </p>
@@ -368,7 +375,7 @@ export function PreviewView({ initial, remaining: initialRemaining, selection, r
         <div className="mx-auto max-w-lg">
           <p className="mb-1 text-small" aria-live="polite" aria-atomic="true">
             <span className="sr-only">{total} · </span>
-            {quote.frameCount} × {getFrame(frame).name}{digitalBump ? " + digital file" : ""} · {checkout.under_button[1]}
+            {digitalOnly ? "Digital file" : `${quote.frameCount} × ${getFrame(frame).name}${digitalBump ? " + digital file" : ""}`} · {checkout.under_button[1]}
           </p>
           {error && <p className="mb-2 text-error" role="alert">{error}</p>}
           <button type="button" aria-describedby="order-ai"
@@ -381,6 +388,13 @@ export function PreviewView({ initial, remaining: initialRemaining, selection, r
           </p>
         </div>
       </div>
+      <ExitIntentOffer
+        enabled={!preview.paid && preview.status === "ready"}
+        onAccept={() => {
+          setDigitalOnly(true);
+          setDigitalBump(false);
+        }}
+      />
     </div>
   );
 }
