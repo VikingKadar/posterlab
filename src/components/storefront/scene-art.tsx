@@ -1,9 +1,16 @@
 import Image from "next/image";
+import { exampleForScene } from "@/lib/collections";
 import { scenes, type Scene } from "@/lib/studio-catalog";
 import css from "./store.module.css";
 
-/** Each 3:4 cell belongs to the public example sheet. Never use this for an upload. */
+/** Only public examples. Never use this component for a customer's upload. */
 export function SceneArt({scene, decorative, eager}: {scene: Scene; decorative?: boolean; eager?: boolean}) {
+  const sample = exampleForScene(scene);
+  if (sample) return <span className={css.art}>
+    <Image src={sample} alt={decorative ? "" : scene.id === "D2" ? "Dog in a red velvet jacket with gold trim" : scene.alt}
+      fill sizes="(max-width: 600px) 40vw, 240px"
+      style={{objectFit:"cover"}} priority={eager} loading="eager" />
+  </span>;
   const index = scenes.findIndex(s => s.id === scene.id);
   return <span className={css.art}>
     <span style={{

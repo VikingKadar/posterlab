@@ -5,7 +5,8 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { preparePhoto } from "@/lib/client-resize";
 import { readInscription, type InscriptionIssue } from "@/lib/inscription";
 import { scenes, type Scene } from "@/lib/studio-catalog";
-import { styleForScene, type StorefrontCollection } from "@/lib/collections";
+import { exampleForScene, styleForScene, type StorefrontCollection } from "@/lib/collections";
+import { portraitHelp } from "@/lib/portrait-help";
 import { PRODUCT } from "@/lib/product";
 import { usd } from "@/lib/studio-flow";
 import { SceneArt } from "./scene-art";
@@ -24,7 +25,8 @@ type PickerProps = {
 // Let visitors try every step without supplying a real photo. Extract one public illustration.
 async function exampleFile(scene: Scene) {
   const img = new Image();
-  img.src = "/images/studio-grid.png";
+  const sample = exampleForScene(scene);
+  img.src = sample ?? "/images/studio-grid.png";
   await img.decode();
   const i = scenes.findIndex(s => s.id === scene.id);
   const w = img.naturalWidth / 5, h = img.naturalHeight / 3;
@@ -33,7 +35,8 @@ async function exampleFile(scene: Scene) {
   canvas.height = 368;
   const ctx = canvas.getContext("2d");
   if (!ctx || i < 0) throw new Error();
-  ctx.drawImage(img, (i % 5) * w + 2, Math.floor(i / 5) * h + 2, w - 4, h - 6, 0, 0, 276, 368);
+  if (sample) ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  else ctx.drawImage(img, (i % 5) * w + 2, Math.floor(i / 5) * h + 2, w - 4, h - 6, 0, 0, 276, 368);
   const file = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/png"));
   if (!file) throw new Error();
   return new File([file], "example.png", { type: "image/png" });
@@ -207,8 +210,13 @@ export function CollectionPicker({initialScene, collection, left, recent, maxMb,
           </>}
           {issue && !issue.field && <p role="alert" className={css.problem}>{issue.message}</p>}
         </div>
-        <p className={css.notice}>Local test only. Your watermarked preview uses a photo effect. No AI service receives your photo.</p>
+        <p className={css.notice}>This test uses a built-in photo effect and adds a watermark. No outside AI service is involved.</p>
         <p className={css.note}>JPG, PNG, WebP or HEIC up to {maxMb} MB. {left === null ? "" : left === 1 ? "One preview left." : left + " previews left."}</p>
+        <details className={css.help}>
+          <summary>Sizes and prices</summary>
+          <p>{portraitHelp.price}</p>
+          <p>The test checkout offers only 12 × 16 in. Other sizes are for comparison.</p>
+        </details>
         <Link href="/privacy" className={css.alt}>How we use photos</Link>
       </>}
     </form>

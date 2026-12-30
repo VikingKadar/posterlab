@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { storefrontCollections } from "@/lib/collections";
-import { PRODUCT } from "@/lib/product";
-import { usd } from "@/lib/studio-flow";
+import { portraitHelp } from "@/lib/portrait-help";
 import { SceneArt } from "./scene-art";
 import css from "./store.module.css";
 
@@ -29,15 +28,15 @@ export function CollectionHome() {
       })}
     </nav>
     <div className={css.facts}>
-      <p className={css.price}>{usd(PRODUCT.basePriceCents)} framed <span>·</span> 12 × 16 in</p>
-      <p>Black or natural oak. Preview before you pay.</p>
+      <p className={css.price}>12 × 16 in <span>·</span> Black or natural oak</p>
+      <p>{portraitHelp.price}</p>
       <p>AI-assisted example portraits. This local test applies a photo effect only.</p>
     </div>
     <section className={css.explain} id="how-it-works">
       <h2>How it works</h2>
       <ol>
         <li><h3>Choose a style</h3>Pick the setting that reminds you of them. You can change it before creating the preview.</li>
-        <li><h3>Add one photo</h3>Choose a clear, well-lit picture you have permission to use. Check the preview in this browser.</li>
+        <li><h3>Add one photo</h3>Choose a clear, well-lit photo you have permission to use, or try one of our examples.</li>
         <li><h3>See it on the wall</h3>Compare the frames and sizes. The 12 × 16 in print is the only size available in this test checkout.</li>
       </ol>
     </section>

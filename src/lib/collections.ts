@@ -7,6 +7,12 @@ export function styleForScene(scene: Scene) {
   return legacyIds[scene.id] ?? scene.id;
 }
 
+// Keep the landing, style picker and local example upload on the same portrait.
+export function exampleForScene(scene: Scene) {
+  const id = legacyIds[scene.id];
+  return id ? `/images/sample-${id}.webp` : undefined;
+}
+
 export function sceneForStyle(styleId: string) {
   return scenes.find(scene => styleForScene(scene) === styleId);
 }
