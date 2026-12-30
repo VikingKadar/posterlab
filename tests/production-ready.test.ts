@@ -66,10 +66,10 @@ describe("production readiness", () => {
     expect(email.html).not.toContain("{{");
   });
 
-  it("lists contact and order-status pages and keeps indexing off by default", async () => {
+  it("lists contact, excludes order status and keeps indexing off by default", async () => {
     const urls = (await sitemap()).map((entry) => new URL(entry.url).pathname);
     expect(urls).toContain("/contact");
-    expect(urls).toContain("/order-status");
+    expect(urls).not.toContain("/order-status");
     const previous = process.env.NEXT_PUBLIC_ALLOW_INDEXING;
     delete process.env.NEXT_PUBLIC_ALLOW_INDEXING;
     const rules = robots();

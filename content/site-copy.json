@@ -397,7 +397,7 @@
     "style_gallery": {
       "path": "/styles/the-gallery",
       "meta_title": "Oil-Painting Style Pet Portrait, Framed | Posterlab",
-      "meta_description": "The Gallery: a classic oil-painting style for your dog or cat, framed 12×16\". $99, printed & framed in the USA, free shipping. Preview free.",
+      "meta_description": "Preview your dog or cat in The Gallery, a classic oil-painting style with warm light and deep shadows. A framed 12×16\" portrait is $99.",
       "h1": "The Gallery: a classic oil-painting style for your pet.",
       "subhead": "Deep shadows, warm light, a face that looks like it's hung in a museum for a century. Framed 12×16\", $99.",
       "cta": "Preview in The Gallery",
@@ -438,7 +438,7 @@
     "style_scandinavian": {
       "path": "/styles/the-scandinavian",
       "meta_title": "Modern Minimalist Pet Portrait, Framed | Posterlab",
-      "meta_description": "The Scandinavian: a bright, minimal portrait of your dog or cat, framed 12×16\". $99, printed & framed in the USA, free shipping.",
+      "meta_description": "Preview your dog or cat in The Scandinavian, a minimalist style with soft light and a pale background. A framed 12×16\" portrait is $99.",
       "h1": "The Scandinavian: a modern, minimalist pet portrait.",
       "subhead": "Warm white space and clean lines, designed in Sweden for light, modern homes. Framed 12×16\", $99.",
       "cta": "Preview in The Scandinavian",
@@ -479,7 +479,7 @@
     "style_royal": {
       "path": "/styles/the-royal",
       "meta_title": "Royal Pet Portrait, Framed 12×16\" | Posterlab",
-      "meta_description": "The Royal: your dog or cat in full aristocratic uniform, framed 12×16\". $99, printed & framed in the USA, free shipping. Preview free.",
+      "meta_description": "See The Royal, a playful pet portrait style for dogs and cats. Compare black and natural oak frames for a 12×16\" portrait at $99.",
       "h1": "The Royal: your pet, finally given their title.",
       "subhead": "Medals, collar, dignity intact. Funny for a second, then strangely majestic. Framed 12×16\", $99.",
       "cta": "Preview in The Royal",
@@ -520,10 +520,10 @@
     "custom_dog_portrait": {
       "path": "/custom-dog-portrait",
       "meta_title": "Custom Dog Portrait, Framed 12×16\" | Posterlab",
-      "meta_description": "A custom dog portrait from your photo in 3 gallery styles. Framed 12×16\", printed & framed in the USA. $99, free shipping, free preview.",
+      "meta_description": "Create a custom dog portrait from one photo. Start with The Gallery and preview your 12×16\" portrait in black or natural oak. $99 framed.",
       "h1": "Custom dog portraits, framed and ready for the wall.",
       "subhead": "Upload a photo of your dog and see a free portrait preview before you order.",
-      "price_anchor": "Framed 12×16\" · $99 · Free US shipping",
+      "price_anchor": "Framed 12×16\" · $99",
       "cta": "Preview Your Dog Free",
       "intro": "A good dog portrait starts with a photo you already love. Posterlab turns it into a framed 12×16\" portrait in one of three styles: The Gallery, a classic oil-painting style; The Scandinavian, bright and minimal; or The Royal, your dog in full aristocratic uniform. You see the finished portrait in its frame before you pay anything. If you love it, we print it on matte gallery paper, set it in a Black or Natural Oak frame and ship it free anywhere in the US, ready to hang.",
       "examples_title": "Three styles, one very good dog.",
@@ -559,7 +559,7 @@
         },
         {
           "q": "Can I make a memorial portrait of a dog who has passed?",
-          "a": "Yes. A Posterlab portrait can be a gentle way to keep a dog you've lost close by. Choose a photo that feels like them, ideally sharp and well lit, and preview it free before you order. The framed portrait is printed and framed in the USA and arrives ready to hang."
+          "a": "Yes. Choose a photo that feels like them, ideally sharp and well lit, and preview it free before you order."
         }
       ],
       "bottom_cta": "See your dog framed",
@@ -646,10 +646,10 @@
     "custom_cat_portrait": {
       "path": "/custom-cat-portrait",
       "meta_title": "Custom Cat Portrait, Framed 12×16\" | Posterlab",
-      "meta_description": "A custom cat portrait from your photo in 3 gallery styles. Framed 12×16\", printed & framed in the USA. $99, free shipping, free preview.",
+      "meta_description": "Create a custom cat portrait from one photo. Start with The Scandinavian and preview your 12×16\" portrait in black or natural oak. $99 framed.",
       "h1": "Custom cat portraits, framed for the house they already run.",
       "subhead": "Upload a photo of your cat and see a free portrait preview before you order.",
-      "price_anchor": "Framed 12×16\" · $99 · Free US shipping",
+      "price_anchor": "Framed 12×16\" · $99",
       "cta": "Preview Your Cat Free",
       "intro": "Cats rarely pose, and they don't need to. One sharp photo is enough. Posterlab turns it into a framed 12×16\" portrait in one of three styles: The Gallery, a classic oil-painting style; The Scandinavian, bright and minimal; or The Royal, your cat in the aristocratic uniform they always assumed they deserved. You see it framed before you pay. If you love it, we print it on matte gallery paper, set it in a Black or Natural Oak frame and ship it free across the US, ready to hang.",
       "examples_title": "Three styles. Zero cooperation required.",

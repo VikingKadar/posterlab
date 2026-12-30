@@ -27,9 +27,10 @@ describe("seo content", () => {
   });
 
   it("productJsonLd lists all 4 locked offers with zero ratings", () => {
-    const data = productJsonLd() as { offers: { price: string }[]; countryOfOrigin: string; size: string };
+    const data = productJsonLd();
     expect(data.offers.map((offer) => offer.price)).toEqual(["99", "114", "149", "164"]);
-    expect(data.countryOfOrigin).toBe("US");
+    expect(data).not.toHaveProperty("countryOfOrigin");
+    for (const offer of data.offers) expect(offer).not.toHaveProperty("shippingDetails");
     expect(data.size).toBe("12×16 inches");
     expect(JSON.stringify(data)).not.toMatch(/aggregateRating|review/i);
   });

@@ -1,8 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
-import { AiDisclosure } from "@/components/ai-disclosure";
-import { DeliveryNote } from "@/components/delivery-note";
 import { FunnelLink } from "@/components/funnel-link";
+import { portraitHelp } from "@/lib/portrait-help";
+import { getStyle } from "@/lib/styles";
 import {
   breadcrumbJsonLd,
   faqJsonLd,
@@ -15,7 +15,11 @@ import {
 
 export function LandingPage({ slug, content }: { slug: LandingSlug; content: LandingContent }) {
   const styleId = landingStyleId(slug);
-  const ctaHref = styleId ? `/create?style=${styleId}` : "/create";
+  const ctaHref = `/create?style=${styleId}`;
+  const styleName = getStyle(styleId)!.name;
+  const tip = slug === "custom-dog-portrait" ? portraitHelp.dog
+    : slug === "custom-cat-portrait" ? portraitHelp.cat : undefined;
+  const action = tip ? `Preview in ${styleName}` : content.cta;
   const breadcrumb = (content.breadcrumb ?? [content.h1]).map((name, index, all) => {
     if (index === 0) return { name, path: "/" };
     if (index === all.length - 1) return { name, path: content.path };
@@ -30,23 +34,23 @@ export function LandingPage({ slug, content }: { slug: LandingSlug; content: Lan
 
       <h1 className="font-serif text-h1 text-balance lg:text-h1-lg">{content.h1}</h1>
       <p className="mt-3 text-lg text-umber">{content.subhead}</p>
-      {content.price_anchor ? <p className="mt-2 text-small text-umber">{content.price_anchor}</p> : null}
+      <p className="mt-2 text-small text-umber">12 × 16 in · Black or natural oak</p>
+      <p className="mt-1 text-small text-umber">{portraitHelp.price}</p>
 
       <FunnelLink
         href={ctaHref}
         className="mt-4 inline-flex min-h-[54px] items-center justify-center rounded-ui bg-ink px-6 text-[17px] font-semibold text-paper transition-colors hover:bg-ink-hover"
       >
-        {content.cta}
+        {action}
       </FunnelLink>
-      <AiDisclosure className="mt-3" />
-      <p className="mt-2 text-small text-umber">$99 framed, 12×16″, free US shipping</p>
-      <DeliveryNote className="mt-2" />
+      {tip && <p className="mt-3 text-small text-umber">{tip}</p>}
+      <p className="mt-2 text-small text-umber">AI-assisted example portraits. Preview before you pay.</p>
 
       <figure className="mt-6 max-w-xs">
         <Image width={320} height={427} className="w-full"
-          src={"/images/sample-" + (styleId ?? (slug === "custom-cat-portrait" ? "scandinavian" : "gallery")) + ".webp"}
-          alt={content.h1 + " sample"} />
-        <figcaption className="mt-1 text-small text-umber">Example portrait</figcaption>
+          src={`/images/sample-${styleId}.webp`}
+          alt={`Example pet portrait in ${styleName}`} />
+        <figcaption className="mt-1 text-small text-umber">Example portrait · {styleName}</figcaption>
       </figure>
 
       {content.intro ? <p className="mt-8 text-umber">{content.intro}</p> : null}
@@ -133,7 +137,7 @@ export function LandingPage({ slug, content }: { slug: LandingSlug; content: Lan
           href={ctaHref}
           className="inline-flex min-h-[54px] items-center justify-center rounded-ui bg-ink px-6 text-[17px] font-semibold text-paper transition-colors hover:bg-ink-hover"
         >
-          {content.cta}
+          {action}
         </FunnelLink>
       </div>
     </main>
