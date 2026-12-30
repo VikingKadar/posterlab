@@ -150,7 +150,8 @@ describe("private preview session", () => {
     expect(html).toContain(testShipping.email);
     expect(html.includes(testShipping.street1)).toBe(!digitalOnly);
     expect(html).not.toContain("<input");
-    expect((await simulate(request({ shipping: { name: "Ignore this" } }))).status).toBe(200);
+    const { eventId } = await response.json();
+    expect((await simulate(request({ version: eventId, shipping: { name: "Ignore this" } }))).status).toBe(200);
     expect(fulfillPaidPreview).toHaveBeenCalledWith(expect.objectContaining({ shipping: testShipping }));
   });
 
@@ -158,21 +159,51 @@ describe("private preview session", () => {
     const selection = { frame: "oak", pack: "two_pack", digitalBump: true };
     const response = await checkout(request(selection));
     expect(response.status).toBe(200);
-    const { sessionId } = await response.json();
+    const { sessionId, eventId } = await response.json();
     expect(sessionId).not.toContain(id);
     expect(renderToStaticMarkup(await mockPage())).toContain("Recipient name");
     session = undefined;
     await expect(mockPage()).rejects.toThrow(/404/);
     expect((await simulate(request())).status).toBe(404);
     session = owner;
-    const result = await simulate(request({ shipping: {
+    const result = await simulate(request({ version: eventId, shipping: {
       name: "Test", email: "test@example.com", street1: "Test", city: "Test", state: "NY", zipcode: "01234",
     } }));
     expect(await result.json()).toEqual({ ok: true, redirect: "/success?session_id=" + sessionId });
     job.paidAt = new Date().toISOString();
     session = undefined;
     const order = await receipt(new Request(origin + "/api/orders?session_id=" + sessionId));
-    expect(await order.json()).toMatchObject({ paid: true, checkoutSessionId: sessionId });
+    expect(await order.json()).toMatchObject({ paid: true, checkoutSessionId: sessionId, testTotalCents: 16400 });
     expect((await image(request(), context)).status).toBe(404);
+  });
+
+  it("rejects stale test orders after a pack change, A-B-A or an equal-price frame change", async () => {
+    const a = { frame: "black", pack: "single", digitalBump: false };
+    const b = { frame: "oak", pack: "two_pack", digitalBump: true };
+    const first = await (await checkout(request(a))).json();
+    const shipping = { name: "Test", email: "test@example.com", street1: "Test", city: "Test", state: "NY", zipcode: "01234" };
+    for (const choice of [b, a, { ...a, frame: "oak" }]) {
+      const current = await (await checkout(request(choice))).json();
+      expect(current.eventId).not.toBe(first.eventId);
+      const stale = await simulate(request({ version: first.eventId, shipping }));
+      expect(stale.status).toBe(409);
+      expect(stale.headers.get("Cache-Control")).toContain("no-store");
+      expect(await stale.text()).not.toContain(current.sessionId);
+      expect(fulfillPaidPreview).not.toHaveBeenCalled();
+    }
+    const latest = job.checkout!;
+    for (const version of [undefined, "", latest.sessionId, [latest.eventId]]) {
+      expect((await simulate(request({ version, shipping }))).status).toBe(409);
+    }
+    expect(fulfillPaidPreview).not.toHaveBeenCalled();
+    const ok = await simulate(request({ version: latest.eventId, shipping, amountCents: 1, pack: "two_pack" }));
+    expect(ok.status).toBe(200);
+    expect(fulfillPaidPreview).toHaveBeenCalledWith(expect.objectContaining({
+      stripeSessionId: latest.sessionId, mockCheckoutVersion: latest.eventId,
+    }));
+    expect(job.checkout?.amountCents).toBe(9900);
+    job.checkout!.amountCents = 1;
+    expect((await simulate(request({ version: latest.eventId, shipping }))).status).toBe(409);
+    expect(fulfillPaidPreview).toHaveBeenCalledOnce();
   });
 });

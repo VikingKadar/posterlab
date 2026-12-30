@@ -3,6 +3,7 @@ import { AppError } from "@/lib/errors";
 import { testShipping } from "@/app/checkout/mock/test-shipping";
 import { flowsEnabled } from "@/lib/flows-mode";
 import { fulfillPaidPreview } from "@/lib/fulfillment";
+import { assertMockCheckoutVersion } from "@/lib/mock-checkout";
 import { previewError, previewHeaders, requireOwnedPreview } from "@/lib/preview-access";
 import { parseShippingAddress } from "@/lib/shipping";
 
@@ -15,16 +16,15 @@ export async function POST(request: Request) {
     if (process.env.STRIPE_SECRET_KEY) {
       throw new AppError("Simulated checkout is off while Stripe is configured.", 403);
     }
-    const body = (await request.json()) as { previewId?: string; shipping?: unknown };
+    const body = (await request.json()) as { previewId?: string; version?: unknown; shipping?: unknown };
     const job = await requireOwnedPreview(body.previewId);
-    if (!job.checkout || job.checkout.mode !== "mock") {
-      throw new AppError("Start checkout first so the offer is confirmed.", 409);
-    }
+    assertMockCheckoutVersion(job.checkout, body.version);
     // The local flow never uses browser-supplied contact details.
     const shipping = parseShippingAddress(flowsEnabled() ? testShipping : body.shipping);
     const result = await fulfillPaidPreview({
       previewId: job.id,
       stripeSessionId: job.checkout.sessionId,
+      mockCheckoutVersion: job.checkout.eventId,
       shipping,
       checkoutMode: "mock",
     });

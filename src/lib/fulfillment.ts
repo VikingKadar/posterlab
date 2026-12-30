@@ -7,6 +7,7 @@ import { sendOrderConfirmationEmail } from "@/lib/email";
 import { buildGiftRevealPdf } from "@/lib/gift-reveal";
 import { posterlabOrderId } from "@/lib/ids";
 import { readJob, withJobLock, writeJob } from "@/lib/jobs";
+import { assertMockCheckoutVersion } from "@/lib/mock-checkout";
 import { parseOrderSelection, PRODUCT, quoteOrder, type OrderSelection } from "@/lib/product";
 import { signedPrintUrl } from "@/lib/signed-url";
 import { readDataFile, writeDataFile } from "@/lib/storage";
@@ -86,6 +87,8 @@ export async function fulfillPaidPreview(input: {
   shipping: ShippingAddress;
   paidAt?: string;
   checkoutMode: "stripe" | "mock";
+  /** Browser simulation only. Verified provider payments can belong to an older checkout. */
+  mockCheckoutVersion?: string;
   paymentIntentId?: string;
   eventId?: string;
   tracking?: CheckoutRecord["tracking"];
@@ -96,6 +99,10 @@ export async function fulfillPaidPreview(input: {
   return withJobLock(input.previewId, async () => {
     const job = await readJob(input.previewId);
     if (!job) return { ok: false, retry: false, error: "Unknown preview." };
+    // A second tab may have replaced the draft while this request waited for the lock.
+    if (input.checkoutMode === "mock" && input.mockCheckoutVersion !== undefined) {
+      assertMockCheckoutVersion(job.checkout, input.mockCheckoutVersion, input.stripeSessionId);
+    }
     if (job.status !== "ready" || !job.preview || !job.originalPreview) {
       return { ok: false, retry: false, error: "The approved preview is not available." };
     }

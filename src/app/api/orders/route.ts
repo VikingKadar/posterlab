@@ -28,7 +28,9 @@ export async function GET(request: Request) {
     if (job.refundRequestedAt) {
       return NextResponse.json({ paid: true, needsReview: true, cancellationPending: true, canCancel: false }, { headers });
     }
-    return NextResponse.json({ ...toPublicPreview(job, sessionId), canCancel: canCancelOrder(job, sessionId) }, { headers });
+    const testTotalCents = job.checkout?.mode === "mock"
+      ? paidSessionFor(job, sessionId)?.amountCents ?? job.checkout.amountCents : undefined;
+    return NextResponse.json({ ...toPublicPreview(job, sessionId), testTotalCents, canCancel: canCancelOrder(job, sessionId) }, { headers });
   } catch (error) {
     return jsonError(error);
   }

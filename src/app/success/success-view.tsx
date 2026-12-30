@@ -9,7 +9,7 @@ export function SuccessView({ sessionId }: { sessionId: string }) {
   return <SessionReceipt key={sessionId} sessionId={sessionId} />;
 }
 
-type Receipt = Partial<PublicPreview> & { paid: boolean; needsReview: boolean; canCancel: boolean; cancellationPending?: boolean };
+type Receipt = Partial<PublicPreview> & { paid: boolean; needsReview: boolean; canCancel: boolean; cancellationPending?: boolean; testTotalCents?: number };
 
 function SessionReceipt({ sessionId }: { sessionId: string }) {
   const [order, setOrder] = useState<Receipt | null>(null);
@@ -74,6 +74,7 @@ function SessionReceipt({ sessionId }: { sessionId: string }) {
   const quote = order?.orderSelection ? quoteOrder(order.orderSelection, order.styleName) : null;
   const frameName = order?.orderSelection && !order.orderSelection.digitalOnly ? getFrame(order.orderSelection.frame).name : null;
   const isMock = order?.checkoutMode === "mock";
+  const totalCents = isMock ? order?.testTotalCents : quote?.amountCents;
   const digitalOnly = Boolean(order?.orderSelection?.digitalOnly);
 
 
@@ -139,7 +140,7 @@ function SessionReceipt({ sessionId }: { sessionId: string }) {
               </div>
               <div className="flex justify-between gap-4 border-b border-rule py-2 text-small">
                 <dt className="text-umber">Total</dt>
-                <dd>{quote ? formatUsd(quote.amountCents) : "—"}</dd>
+                <dd>{totalCents === undefined ? "—" : formatUsd(totalCents)}</dd>
               </div>
               <div className="grid gap-1 border-b border-rule py-2 text-small">
                 <dt className="text-umber">Order number</dt>

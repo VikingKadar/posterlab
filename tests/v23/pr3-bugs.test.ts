@@ -271,6 +271,23 @@ describe("PR #3 fixes, proven against the previously failing repro", () => {
     expect((await readJob(id))!.orderTracking?.meta?.status).toBe("skipped");
   });
 
+  it("rechecks the test checkout inside the lock before recording any payment", async () => {
+    const previewId = await ready();
+    const origin = "http://localhost:3000";
+    const a = await createCheckoutForPreview({ previewId, origin, selection: DEFAULT_ORDER_SELECTION });
+    const b = await createCheckoutForPreview({ previewId, origin, selection: { ...DEFAULT_ORDER_SELECTION, pack: "two_pack", digitalBump: true } });
+    for (const [session, version] of [[a, a], [b, a], [a, b]]) {
+      await expect(fulfillPaidPreview({ previewId, stripeSessionId: session.sessionId, shipping,
+        checkoutMode: "mock", mockCheckoutVersion: version.eventId }))
+        .rejects.toMatchObject({ status: 409 });
+    }
+    const job = await readJob(previewId);
+    expect(job?.checkout?.sessionId).toBe(b.sessionId);
+    expect(job?.paidAt).toBeUndefined();
+    expect(job?.paidSessions).toBeUndefined();
+    expect(job?.artelo).toBeUndefined();
+  }, 15000);
+
   it("fulfills a file-only purchase without creating a printer order", async () => {
     const previewId = await ready();
     const selection = previewChoice(DEFAULT_ORDER_SELECTION, { digitalOnly: true });

@@ -5,19 +5,22 @@ import { useEffect, useState, type FormEvent } from "react";
 import { US_STATES } from "@/lib/shipping";
 import { formatUsd } from "@/lib/product";
 
-export function MockCheckout({ previewId, amountCents, digitalOnly, localTest }: {
+export function MockCheckout({ previewId, version, amountCents, digitalOnly, localTest }: {
   previewId: string;
+  version: string;
   amountCents: number;
   digitalOnly?: boolean;
   localTest: boolean;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [changed, setChanged] = useState(false);
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting || changed || !ready) return;
     setError(null);
     const form = new FormData(event.currentTarget);
     const shipping = localTest ? undefined : {
@@ -35,9 +38,10 @@ export function MockCheckout({ previewId, amountCents, digitalOnly, localTest }:
       const response = await fetch("/api/checkout/simulate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ previewId, shipping }),
+        body: JSON.stringify({ previewId, version, shipping }),
       });
       const payload = (await response.json()) as { redirect?: string; error?: string };
+      if (response.status === 409) setChanged(true);
       if (!response.ok || !payload.redirect) throw new Error(payload.error || "Could not simulate payment.");
       window.location.href = payload.redirect;
     } catch (caught) {
@@ -53,9 +57,14 @@ export function MockCheckout({ previewId, amountCents, digitalOnly, localTest }:
       </p>
       {!localTest && <ShippingFields />}
       {error && <p className="rounded-ui bg-white p-3 text-error" role="alert">{error}</p>}
-      <button className="min-h-14 w-full rounded-ui bg-ink font-semibold text-paper disabled:opacity-70" type="submit" disabled={!ready || submitting}>
-        {submitting ? "Preparing your order…" : `${localTest ? "Place test order" : "Place order"} · ${formatUsd(amountCents)}`}
-      </button>
+      {changed ? (
+        <button type="button" className="min-h-14 w-full rounded-ui bg-ink font-semibold text-paper"
+          onClick={() => window.location.reload()}>Review latest order</button>
+      ) : (
+        <button className="min-h-14 w-full rounded-ui bg-ink font-semibold text-paper disabled:opacity-70" type="submit" disabled={!ready || submitting}>
+          {submitting ? "Preparing your order…" : `${localTest ? "Place test order" : "Place order"} · ${formatUsd(amountCents)}`}
+        </button>
+      )}
       {!localTest && (
         <p className="text-small text-umber">
           Test total · {formatUsd(amountCents)} · {digitalOnly ? "Digital file only" : "US shipping only"}

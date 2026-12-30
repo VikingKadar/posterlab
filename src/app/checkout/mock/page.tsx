@@ -53,7 +53,8 @@ export default async function MockCheckoutPage({ searchParams }: { searchParams:
         {!localTest && !selection.digitalOnly && <DeliveryNote className="mt-3" />}
       </div>
       <div className="mt-3">
-        <MockCheckout previewId={job.id} amountCents={job.checkout.amountCents} digitalOnly={selection.digitalOnly} localTest={localTest} />
+        <MockCheckout key={job.checkout.eventId} version={job.checkout.eventId} previewId={job.id}
+          amountCents={job.checkout.amountCents} digitalOnly={selection.digitalOnly} localTest={localTest} />
       </div>
     </main>
   );
