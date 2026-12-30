@@ -18,7 +18,6 @@ const PATHS = [
   "/valentines-pet-portrait",
   "/custom-pet-portrait-guide",
   "/contact",
-  "/order-status",
 ];
 
 export default function sitemap(): MetadataRoute.Sitemap {

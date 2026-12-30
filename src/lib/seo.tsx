@@ -47,11 +47,16 @@ export function landingContent(slug: LandingSlug): LandingContent {
   return page;
 }
 
-export function landingStyleId(slug: LandingSlug): string | undefined {
-  if (slug === "the-gallery") return "gallery";
-  if (slug === "the-scandinavian") return "scandinavian";
-  if (slug === "the-royal") return "royal";
-  return undefined;
+const landingStyles = {
+  "custom-dog-portrait": "gallery",
+  "custom-cat-portrait": "scandinavian",
+  "the-gallery": "gallery",
+  "the-scandinavian": "scandinavian",
+  "the-royal": "royal",
+} as const satisfies Record<LandingSlug, string>;
+
+export function landingStyleId(slug: LandingSlug) {
+  return landingStyles[slug];
 }
 
 export function siteUrl(): string {
@@ -60,7 +65,7 @@ export function siteUrl(): string {
 
 export function landingMetadata(content: LandingContent): Metadata {
   return {
-    title: content.meta_title,
+    title: { absolute: content.meta_title },
     description: content.meta_description,
     alternates: { canonical: content.path },
     openGraph: {
@@ -99,7 +104,6 @@ export function productJsonLd(description?: string, selected?: PortraitOffer) {
     image: base + (selected ?? offers[0]).image,
     brand: { "@type": "Brand", name: "Posterlab" },
     size: "12×16 inches",
-    countryOfOrigin: "US",
     offers: (selected ? [selected] : offers).map((item) => ({
       "@type": "Offer",
       name: item.name,
@@ -109,11 +113,6 @@ export function productJsonLd(description?: string, selected?: PortraitOffer) {
       availability: available ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
       url: base + item.path,
       image: base + item.image,
-      shippingDetails: {
-        "@type": "OfferShippingDetails",
-        shippingRate: { "@type": "MonetaryAmount", value: "0", currency: "USD" },
-        shippingDestination: { "@type": "DefinedRegion", addressCountry: "US" },
-      },
     })),
   };
 }
