@@ -3,7 +3,7 @@ import { AppError } from "@/lib/errors";
 import { testShipping } from "@/app/checkout/mock/test-shipping";
 import { flowsEnabled } from "@/lib/flows-mode";
 import { fulfillPaidPreview } from "@/lib/fulfillment";
-import { assertMockCheckoutVersion } from "@/lib/mock-checkout";
+import { assertMockCheckoutVersion, mockCheckoutEnabled } from "@/lib/mock-checkout";
 import { previewError, previewHeaders, requireOwnedPreview } from "@/lib/preview-access";
 import { parseShippingAddress } from "@/lib/shipping";
 
@@ -13,8 +13,8 @@ export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
   try {
-    if (process.env.STRIPE_SECRET_KEY) {
-      throw new AppError("Simulated checkout is off while Stripe is configured.", 403);
+    if (!mockCheckoutEnabled()) {
+      throw new AppError("Test checkout is unavailable with these payment, printing or email settings.", 403);
     }
     const body = (await request.json()) as { previewId?: string; version?: unknown; shipping?: unknown };
     const job = await requireOwnedPreview(body.previewId);

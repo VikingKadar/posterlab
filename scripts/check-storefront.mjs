@@ -21,7 +21,7 @@ async function snap(page, name, audit = true) {
   await page.evaluate(() => Promise.all(Array.from(document.images, img => img.decode())));
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   assert(width <= page.viewportSize().width, name + " overflows at " + width);
-  await page.screenshot({path:folder + "/" + name + ".png", animations:"disabled"});
+  await page.screenshot({path:folder + "/" + name + ".png", animations:"disabled", mask:[page.locator("bdi")]});
   if (audit) {
     await page.addScriptTag({ content: axe.source });
     const violations = await page.evaluate(async () => (await window.axe.run(document,{
@@ -31,6 +31,64 @@ async function snap(page, name, audit = true) {
     checks.push({name, width, violations});
   }
 }
+const place = (page, amount) => page.getByRole("button",{name:"Place test order · $" + amount, exact:true});
+const pay = (page, amount) => page.getByRole("button",{name:"Continue to checkout · $" + amount, exact:true});
+async function checkSummary(page, total, parts) {
+  await place(page, total).waitFor();
+  const cost = page.locator('dl[aria-label="Order summary"] dd');
+  assert.deepEqual(await cost.allTextContents(), [...parts,total].map(price => "$" + price));
+  assert(await page.getByText("This test does not calculate shipping or tax.").isVisible());
+  const box = await place(page, total).boundingBox();
+  assert(box && box.y >= 0 && box.y + box.height <= page.viewportSize().height, "Test order button below fold");
+}
+
+async function rejectOldTab(page, amount, name) {
+  const response = page.waitForResponse(r => new URL(r.url()).pathname === "/api/checkout/simulate");
+  await place(page, amount).click();
+  assert.equal((await response).status(),409);
+  await page.getByRole("alert").filter({hasText:"Your order changed"}).waitFor();
+  assert.equal(await place(page, amount).count(),0);
+  await snap(page,name,false);
+  await Promise.all([page.waitForEvent("load"),page.getByRole("button",{name:"Review latest order"}).click()]);
+}
+
+async function exerciseCheckoutTabs(page, context) {
+  // Both tabs belong to the same test browser. Only the last selection may be confirmed.
+  const previewUrl = page.url();
+  const previous = await context.newPage();
+  await previous.goto(previewUrl);
+  assert.equal(await previous.locator("#digital-file").isChecked(),false);
+  await pay(previous,99).click();
+  await checkSummary(previous,99,[99]);
+  await previous.getByText(/Black/).first().waitFor();
+  await pay(page,99).click();
+  await checkSummary(page,99,[99]);
+  await rejectOldTab(previous,99,"frame-changed");
+  await checkSummary(previous,99,[99]);
+  await previous.getByText(/Natural Oak/).first().waitFor();
+  await page.getByRole("link",{name:"Back to preview"}).click();
+  await pay(page,99).waitFor();
+  assert(await page.locator('input[name="frame"][value="oak"]').isChecked());
+  assert.equal(await page.locator("#digital-file").isChecked(),false);
+  await page.locator("#digital-file").check();
+  await pay(page,114).waitFor();
+  await page.locator("#digital-file").uncheck();
+  await page.locator('input[name="pack"][value="two_pack"]').check();
+  await pay(page,149).click();
+  await checkSummary(page,149,[149]);
+  await snap(page,"two-pack",false);
+  await page.getByRole("link",{name:"Back to preview"}).click();
+  await pay(page,149).waitFor();
+  assert(await page.locator('input[name="pack"][value="two_pack"]').isChecked());
+  await page.locator("#digital-file").check();
+  await pay(page,164).click();
+  await checkSummary(page,164,[149,15]);
+  await rejectOldTab(previous,99,"price-changed");
+  await checkSummary(previous,164,[149,15]);
+  await previous.close();
+  console.log("Two stale tabs blocked (frame only and $99 to $164). Latest order and back navigation verified.");
+}
+
 async function run(group, slug, style, viewport, goal) {
   const ctx = await browser.newContext({viewport, hasTouch:true, isMobile:true});
   await ctx.route("**/*",route => {
@@ -39,14 +97,16 @@ async function run(group, slug, style, viewport, goal) {
     outside.add(url.hostname);
     return route.abort();
   });
+  ctx.on("page", p => p.on("pageerror", err => warnings.add(err.name)));
+  ctx.on("request", r => {
+    if (new URL(r.url()).pathname === "/api/tracking") warnings.add("tracking request");
+  });
   const page = await ctx.newPage();
   page.setDefaultTimeout(75000);
-  page.on("pageerror",err => warnings.add(err.name));
   let fetches = 0;
   page.on("request",r => {
     const pathname = new URL(r.url()).pathname;
     if (pathname.endsWith("/image") && pathname.startsWith("/api/previews/")) fetches++;
-    if (pathname === "/api/tracking") warnings.add("tracking request");
   });
   try {
     await page.goto(root, {waitUntil:"domcontentloaded"});
@@ -115,20 +175,24 @@ async function run(group, slug, style, viewport, goal) {
     assert(widths[0] < widths[1] && widths[1] < widths[2]);
     assert.equal(fetches,1);
     await page.getByRole("button",{name:/Return to 12/}).click();
-    if (goal === 164) await page.locator("input[name='pack'][value='two_pack']").check();
-    if (goal !== 99) await page.locator("#digital-file").check();
-    await page.getByRole("button",{name:"Continue to checkout · $" + goal}).click();
-    const submit = page.getByRole("button",{name:"Place test order · $" + goal});
+    assert.equal(await page.locator("#digital-file").isChecked(),false);
+    if (group === "pets") await exerciseCheckoutTabs(page,ctx);
+    else {
+      if (goal !== 99) await page.locator("#digital-file").check();
+      await pay(page,goal).click();
+      await checkSummary(page,goal,goal === 114 ? [99,15] : [99]);
+    }
+    const submit = place(page,goal);
     await submit.waitFor();
     await snap(page,group+"-checkout",group==="pets");
     await submit.click();
-    await page.getByRole("heading",{name:"Order confirmed"}).waitFor();
+    await page.getByRole("heading",{name:"Test order complete"}).waitFor();
+    assert.equal(await page.getByText("Test total (USD)", {exact:true}).locator("..").locator("dd").innerText(), "$" + goal);
     await snap(page,group+"-receipt",group==="pets");
     console.log("OK",group,goal,viewport.width,widths.map(Math.round),"image requests",fetches);
   } catch(e) {
-    console.error(group, "failed on",new URL(page.url()).pathname.split("/")[1],
-      (await page.locator("body").innerText()).replace(/[a-f0-9]{20,}/g,"...").slice(0,400));
-    await page.screenshot({path:folder + "/" + group + "-failed.png"}).catch(()=>{});
+    console.error(group, "failed on",new URL(page.url()).pathname.split("/")[1]);
+    await page.screenshot({path:folder + "/" + group + "-failed.png",mask:[page.locator("bdi")]}).catch(()=>{});
     throw e;
   } finally { await ctx.close(); }
 }

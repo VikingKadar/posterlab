@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { US_STATES } from "@/lib/shipping";
+import { copy } from "@/lib/copy";
 import { formatUsd } from "@/lib/product";
 
 export function MockCheckout({ previewId, version, amountCents, digitalOnly, localTest }: {
@@ -53,7 +54,7 @@ export function MockCheckout({ previewId, version, amountCents, digitalOnly, loc
   return (
     <form className="space-y-4" method="post" onSubmit={onSubmit}>
       <p className="rounded-ui border-l-4 border-burgundy bg-linen p-3 text-small text-ink" role="status">
-        {localTest ? "Test only. No charge, email or shipment." : "This is a local test checkout. No card will be charged."}
+        {localTest ? copy.create.checkout.test.notice : "This is a local test checkout. No card will be charged."}
       </p>
       {!localTest && <ShippingFields />}
       {error && <p className="rounded-ui bg-white p-3 text-error" role="alert">{error}</p>}

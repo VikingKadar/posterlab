@@ -308,7 +308,7 @@ export function PreviewView({ initial, remaining: initialRemaining, selection, r
                   <input type="radio" name="pack" value={id} checked={!digitalOnly && pack === id} onChange={() => changePack(id)} className="size-5 shrink-0 accent-ink" />
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold">{option.title}</span>
-                    <span className="block text-small text-umber">{option.body}</span>
+                    <span className="block text-small text-umber">{showCollections && id === "two_pack" ? checkout.test.pair : option.body}</span>
                   </span>
                   <span className="font-serif text-[22px] font-medium tabular-nums">
                     {formatUsd(quoteOrder({ frame, pack: id, digitalBump: false }).amountCents)}
@@ -327,7 +327,7 @@ export function PreviewView({ initial, remaining: initialRemaining, selection, r
               className="size-5 shrink-0 accent-ink" />
             <span className="min-w-0 flex-1">
               <span className="block font-semibold">{checkout.bump_digital.label}</span>
-              <span className="block text-small text-umber">{checkout.bump_digital.body}</span>
+              <span className="block text-small text-umber">{showCollections ? checkout.test.file : checkout.bump_digital.body}</span>
             </span>
             <span className="font-medium tabular-nums">+{formatUsd(PRODUCT.digitalBumpCents)}</span>
           </label>}
@@ -375,10 +375,10 @@ export function PreviewView({ initial, remaining: initialRemaining, selection, r
           <button type="button" aria-describedby="order-ai"
             className="min-h-12 w-full rounded-ui bg-ink px-3 font-semibold text-paper tabular-nums hover:bg-ink-hover disabled:opacity-70"
             onClick={order} disabled={!canOrderPreview(width, imageState, locked)}>
-            {preview.paid ? "Order confirmed" : ordering ? "Opening checkout…" : fillCopy(checkout.pay_button, { TOTAL: total })}
+            {preview.paid ? (showCollections ? checkout.test.receipt : "Order confirmed") : ordering ? "Opening checkout…" : fillCopy(checkout.pay_button, { TOTAL: total })}
           </button>
           <p className="mt-1 text-small leading-5 text-umber" id="order-ai">
-            {localPreview ? "This test uses a photo effect. AI painting is off." : <>{stripe && checkout.under_button[0] + " · "}{checkout.under_button[2]}</>}
+            {localPreview ? checkout.test.preview : <>{stripe && checkout.under_button[0] + " · "}{checkout.under_button[2]}</>}
           </p>
         </div>}
       </div>

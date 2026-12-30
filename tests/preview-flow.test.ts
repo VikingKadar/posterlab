@@ -115,14 +115,21 @@ describe("preview to paid order", () => {
     expect(withCheckout?.checkout?.selection).toEqual({ frame: "oak", pack: "single", digitalBump: true, digitalOnly: false });
     expect(withCheckout?.checkout?.amountCents).toBe(11400);
 
-    const paid = await fulfillPaidPreview({
+    const confirm = () => fulfillPaidPreview({
       previewId: created.id,
       stripeSessionId: checkout.sessionId,
+      mockCheckoutVersion: checkout.eventId,
       shipping,
       checkoutMode: "mock",
     });
-    expect(paid.ok).toBe(true);
-    if (!paid.ok) return;
+    const results = await Promise.all([confirm(), confirm()]);
+    const paid = results.find((result) => result.ok && !result.duplicate);
+    const repeated = results.find((result) => result.ok && result.duplicate);
+    expect(repeated?.ok).toBe(true);
+    expect(paid?.ok).toBe(true);
+    if (!paid?.ok || !repeated?.ok) return;
+    expect(repeated.job.paidSessions).toHaveLength(1);
+    expect(repeated.job.artelo?.id).toBe(paid.job.artelo?.id);
     expect(paid.duplicate).toBe(false);
     expect(paid.job.artelo).toMatchObject({ mode: "mock", status: "Ignored", isTestOrder: true });
     expect(paid.job.print?.relativePath.startsWith("prints/")).toBe(true);
@@ -146,12 +153,7 @@ describe("preview to paid order", () => {
     expect(pdf.getPageCount()).toBe(2);
     expect(pdf.getTitle()).toContain("Gift Reveal");
 
-    const again = await fulfillPaidPreview({
-      previewId: created.id,
-      stripeSessionId: checkout.sessionId,
-      shipping,
-      checkoutMode: "mock",
-    });
+    const again = await confirm();
     expect(again.ok && again.duplicate).toBe(true);
     if (again.ok) expect(again.job.artelo?.id).toBe(paid.job.artelo?.id);
   }, 45_000);

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { copy } from "@/lib/copy";
 import { formatUsd, getFrame, quoteOrder } from "@/lib/product";
 import type { PublicPreview } from "@/lib/types";
 
@@ -74,6 +75,7 @@ function SessionReceipt({ sessionId }: { sessionId: string }) {
   const quote = order?.orderSelection ? quoteOrder(order.orderSelection, order.styleName) : null;
   const frameName = order?.orderSelection && !order.orderSelection.digitalOnly ? getFrame(order.orderSelection.frame).name : null;
   const isMock = order?.checkoutMode === "mock";
+  const test = copy.create.checkout.test;
   const totalCents = isMock ? order?.testTotalCents : quote?.amountCents;
   const digitalOnly = Boolean(order?.orderSelection?.digitalOnly);
 
@@ -96,7 +98,7 @@ function SessionReceipt({ sessionId }: { sessionId: string }) {
 
   return (
     <div className="mx-auto max-w-3xl px-5 py-10">
-      <h1 className="font-serif text-h1 text-balance">{paid ? "Order confirmed" : "Confirming your order…"}</h1>
+      <h1 className="font-serif text-h1 text-balance">{paid ? (isMock ? test.receipt : "Order confirmed") : "Confirming your order…"}</h1>
       {!sessionId ? <p className="mt-2 text-umber">This page needs a checkout session.</p> : null}
       {missing && !order ? (
         <p className="mt-2 text-umber">
@@ -106,7 +108,7 @@ function SessionReceipt({ sessionId }: { sessionId: string }) {
       {order && paid ? (
         <p className="mt-2 text-umber">
           {isMock
-            ? "No card was charged. This was a local test checkout."
+            ? test.receipt_help
             : digitalOnly
               ? "Your purchase is a digital download. Nothing will ship."
               : "Your framed portrait order has been received."}
@@ -139,7 +141,7 @@ function SessionReceipt({ sessionId }: { sessionId: string }) {
                 <dd>{digitalOnly || order.orderSelection?.digitalBump ? "Included" : "Not included"}</dd>
               </div>
               <div className="flex justify-between gap-4 border-b border-rule py-2 text-small">
-                <dt className="text-umber">Total</dt>
+                <dt className="text-umber">{isMock ? test.total : "Total"}</dt>
                 <dd>{totalCents === undefined ? "—" : formatUsd(totalCents)}</dd>
               </div>
               <div className="grid gap-1 border-b border-rule py-2 text-small">
@@ -172,7 +174,7 @@ function SessionReceipt({ sessionId }: { sessionId: string }) {
           <section className="rounded-ui bg-burgundy p-5 text-paper">
             <h2 className="font-serif text-[24px]">{order.giftRevealReady ? "Your Gift Reveal is ready" : "Your printable Gift Reveal"}</h2>
             <p className="mt-2 text-small opacity-80">
-              {digitalOnly
+              {isMock ? test.card : digitalOnly
                 ? "Print and fold the card to give with your digital portrait."
                 : "Print it, fold it, put it in an envelope. It's how they find out — even before the box shows up."}
             </p>

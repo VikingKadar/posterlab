@@ -270,6 +270,22 @@
     },
     "checkout": {
       "title": "Your order",
+      "test": {
+        "title": "Review your test order",
+        "preview": "This watermarked preview uses a built-in photo filter. AI painting is off.",
+        "pair": "Two copies of the same portrait in matching frames, for one address.",
+        "file": "Optional. One digital file per order, even with two framed copies.",
+        "frame": "One framed portrait",
+        "frames": "Two matching portraits",
+        "file_line": "Digital file",
+        "total": "Test total (USD)",
+        "charges": "This test does not calculate shipping or tax.",
+        "details": "Sample contact details",
+        "notice": "Test only. No charge, email or shipment.",
+        "receipt": "Test order complete",
+        "receipt_help": "No payment was taken. Nothing will be printed, shipped or emailed.",
+        "card": "Preview the sample card for this test portrait."
+      },
       "options": {
         "single": {
           "title": "One framed portrait",

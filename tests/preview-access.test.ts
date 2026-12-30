@@ -50,6 +50,8 @@ vi.mock("@/app/preview/[id]/preview-view", () => ({
 beforeEach(() => {
   vi.stubGlobal("React", React);
   vi.stubEnv("STRIPE_SECRET_KEY", "");
+  vi.stubEnv("ORDER_EMAIL_ENABLED", "false");
+  vi.stubEnv("ARTELO_ALLOW_LIVE_ORDERS", "false");
   vi.stubEnv("POSTERLAB_FLOWS", "0");
   vi.stubEnv("NEXT_PUBLIC_APP_URL", origin);
   session = owner;
@@ -76,6 +78,15 @@ afterEach(() => {
 });
 
 describe("private preview session", () => {
+  it.each(["ORDER_EMAIL_ENABLED", "ARTELO_ALLOW_LIVE_ORDERS", "STRIPE_SECRET_KEY"])(
+    "disables mock checkout and confirmation with %s configured", async (key) => {
+      const { eventId } = await (await checkout(request())).json();
+      vi.stubEnv(key, "true");
+      await expect(mockPage()).rejects.toThrow(/404/);
+      expect((await simulate(request({ version: eventId }))).status).toBe(403);
+      expect(fulfillPaidPreview).not.toHaveBeenCalled();
+    },
+  );
   it.each([undefined, "ef".repeat(16), "invalid"])("denies missing or unrelated sessions (%s), even with a signed reminder", async (sid) => {
     session = sid;
     for (const response of [
