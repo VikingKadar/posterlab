@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { analyticsUrl } from "@/lib/analytics-url";
 
 export type MatchContext = { ip?: string; userAgent?: string; fbp?: string; fbc?: string; visitorId?: string; sourceUrl?: string };
 export type Buyer = {
@@ -42,7 +43,7 @@ export function buildUserData(buyer: Buyer, ctx: MatchContext): Record<string, u
 }
 
 /** Same value on every webhook retry and in the browser on the success page. */
-export const purchaseEventId = (checkoutSessionId: string) => `purchase_${checkoutSessionId}`;
+export const purchaseEventId = (checkoutSessionId: string) => "purchase_" + sha256("posterlab:purchase:" + checkoutSessionId);
 
 export function buildPurchase(input: {
   checkoutSessionId: string; paidAtUnix: number; orderId: string; valueUsd: number;
@@ -65,7 +66,7 @@ export function buildPurchase(input: {
 
 /** Never send ?session_id= or other tokens to Meta. */
 export function stripQuery(url: string): string {
-  try { const u = new URL(url); return `${u.origin}${u.pathname}`; } catch { return url.split(/[?#]/)[0] ?? ""; }
+  return analyticsUrl(url) ?? "";
 }
 
 /** Throws on failure so the queue retries. Never record "sent" before events_received is confirmed. */

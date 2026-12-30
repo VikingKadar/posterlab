@@ -137,7 +137,7 @@ export async function createArteloOrder(
   fetchImpl: typeof fetch = fetch,
 ): Promise<ArteloOrderResult> {
   const mode = resolveArteloMode();
-  const payload: ArteloCreateOrderRequest = { ...body, isTestOrder: mode.isTestOrder };
+  const payload: ArteloCreateOrderRequest = { ...body, isTestOrder: body.isTestOrder || mode.isTestOrder };
   if (mode.mode === "mock") {
     return {
       mode: "mock",
@@ -183,7 +183,7 @@ export async function createArteloOrder(
     mode: "api",
     id: parsed.id,
     status: parsed.status ?? "unknown",
-    isTestOrder: mode.isTestOrder,
+    isTestOrder: payload.isTestOrder,
     orderId: parsed.orderId ?? payload.orderId,
   };
 }

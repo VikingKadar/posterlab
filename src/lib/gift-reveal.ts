@@ -19,6 +19,16 @@ export const GIFT_REVEAL_COPY = {
   back: "Posterlab · Printed & framed in the USA",
 } as const;
 
+const DIGITAL_GIFT_COPY = {
+  ...GIFT_REVEAL_COPY,
+  frontHeadline: "A little surprise for you.",
+  frontBody: "You already know this face. Now see it as a work of art.",
+  beingMade: "Your gift is a digital portrait",
+  beingMadeSecond: "of the one who really runs this house,",
+  withFrame: "in {{STYLE_NAME}}.",
+  back: "Posterlab · Digital portrait",
+};
+
 const COLORS = {
   paper: rgb(0.98, 0.976, 0.965),
   ink: rgb(0.11, 0.11, 0.11),
@@ -32,6 +42,7 @@ const COLORS = {
 export type GiftRevealInput = {
   styleName: string;
   frame: FrameId;
+  digitalOnly?: boolean;
   /** Original approved preview (unwatermarked). Omitted for the Surprise variant. */
   previewBytes?: Buffer | null;
   variant?: "sneak" | "surprise";
@@ -98,7 +109,8 @@ export async function buildGiftRevealPdf(input: GiftRevealInput): Promise<Uint8A
   const pdf = await PDFDocument.create();
   pdf.setTitle("Posterlab — Gift Reveal");
   pdf.setAuthor("Posterlab");
-  pdf.setSubject("Your custom framed portrait is being printed and framed in the USA");
+  const copy = input.digitalOnly ? DIGITAL_GIFT_COPY : GIFT_REVEAL_COPY;
+  pdf.setSubject(input.digitalOnly ? "Your digital portrait" : "Your custom framed portrait is being printed and framed in the USA");
   pdf.setCreator("Posterlab");
   pdf.setLanguage("en-US");
 
@@ -119,7 +131,7 @@ export async function buildGiftRevealPdf(input: GiftRevealInput): Promise<Uint8A
   cover.drawText("A  G I F T  R E V E A L", { x: margin, y: H - 112, size: 8.5, font: sansBold, color: COLORS.burgundy });
   cover.drawLine({ start: { x: margin, y: H - 132 }, end: { x: margin + 44, y: H - 132 }, thickness: 2, color: COLORS.gold });
 
-  drawParagraph(cover, GIFT_REVEAL_COPY.frontHeadline, {
+  drawParagraph(cover, copy.frontHeadline, {
     x: margin,
     y: 500,
     size: 52,
@@ -128,7 +140,7 @@ export async function buildGiftRevealPdf(input: GiftRevealInput): Promise<Uint8A
     maxWidth: W - margin * 2,
     lineHeight: 55,
   });
-  drawParagraph(cover, GIFT_REVEAL_COPY.frontBody, {
+  drawParagraph(cover, copy.frontBody, {
     x: margin,
     y: 350,
     size: 18,
@@ -138,7 +150,7 @@ export async function buildGiftRevealPdf(input: GiftRevealInput): Promise<Uint8A
     lineHeight: 27,
   });
   cover.drawLine({ start: { x: margin, y: 122 }, end: { x: W - margin, y: 122 }, thickness: 0.6, color: COLORS.stone });
-  cover.drawText(GIFT_REVEAL_COPY.back, { x: margin, y: 96, size: 10.5, font: sans, color: COLORS.muted });
+  cover.drawText(copy.back, { x: margin, y: 96, size: 10.5, font: sans, color: COLORS.muted });
 
   // Page 2 — the inside spread.
   const inside = pdf.addPage([W, H]);
@@ -165,13 +177,15 @@ export async function buildGiftRevealPdf(input: GiftRevealInput): Promise<Uint8A
     const imgH = embedded.height * ratio;
     const imgX = leftX + (leftWidth - imgW) / 2;
     const imgY = imageTop - imgH;
-    const pad = 10;
-    const { outer, inner } = frameColors(input.frame);
-    inside.drawRectangle({ x: imgX - pad - 4, y: imgY - pad - 7, width: imgW + pad * 2 + 8, height: imgH + pad * 2 + 8, color: rgb(0.82, 0.8, 0.77), opacity: 0.35 });
-    inside.drawRectangle({ x: imgX - pad, y: imgY - pad, width: imgW + pad * 2, height: imgH + pad * 2, color: outer });
-    inside.drawRectangle({ x: imgX - 3, y: imgY - 3, width: imgW + 6, height: imgH + 6, color: inner });
+    const pad = input.digitalOnly ? 0 : 10;
+    if (!input.digitalOnly) {
+      const { outer, inner } = frameColors(input.frame);
+      inside.drawRectangle({ x: imgX - pad - 4, y: imgY - pad - 7, width: imgW + pad * 2 + 8, height: imgH + pad * 2 + 8, color: rgb(0.82, 0.8, 0.77), opacity: 0.35 });
+      inside.drawRectangle({ x: imgX - pad, y: imgY - pad, width: imgW + pad * 2, height: imgH + pad * 2, color: outer });
+      inside.drawRectangle({ x: imgX - 3, y: imgY - 3, width: imgW + 6, height: imgH + 6, color: inner });
+    }
     inside.drawImage(embedded, { x: imgX, y: imgY, width: imgW, height: imgH });
-    drawParagraph(inside, GIFT_REVEAL_COPY.hint, {
+    drawParagraph(inside, copy.hint, {
       x: leftX,
       y: imgY - pad - 28,
       size: 11.5,
@@ -182,7 +196,7 @@ export async function buildGiftRevealPdf(input: GiftRevealInput): Promise<Uint8A
       align: "center",
     });
   } else {
-    drawParagraph(inside, GIFT_REVEAL_COPY.hint, {
+    drawParagraph(inside, copy.hint, {
       x: leftX,
       y: 430,
       size: 15,
@@ -195,7 +209,7 @@ export async function buildGiftRevealPdf(input: GiftRevealInput): Promise<Uint8A
   }
 
   let y = H - 96;
-  y = drawParagraph(inside, GIFT_REVEAL_COPY.greeting, {
+  y = drawParagraph(inside, copy.greeting, {
     x: rightX,
     y,
     size: 22,
@@ -205,7 +219,7 @@ export async function buildGiftRevealPdf(input: GiftRevealInput): Promise<Uint8A
     lineHeight: 27,
   });
   y -= 18;
-  y = drawParagraph(inside, GIFT_REVEAL_COPY.beingMade, {
+  y = drawParagraph(inside, copy.beingMade, {
     x: rightX,
     y,
     size: 11.5,
@@ -215,7 +229,7 @@ export async function buildGiftRevealPdf(input: GiftRevealInput): Promise<Uint8A
     lineHeight: 17,
   });
   y -= 2;
-  y = drawParagraph(inside, GIFT_REVEAL_COPY.beingMadeSecond, {
+  y = drawParagraph(inside, copy.beingMadeSecond, {
     x: rightX,
     y,
     size: 11.5,
@@ -225,7 +239,7 @@ export async function buildGiftRevealPdf(input: GiftRevealInput): Promise<Uint8A
     lineHeight: 17,
   });
   y -= 2;
-  y = drawParagraph(inside, GIFT_REVEAL_COPY.withFrame.replace("{{STYLE_NAME}}", input.styleName), {
+  y = drawParagraph(inside, copy.withFrame.replace("{{STYLE_NAME}}", input.styleName), {
     x: rightX,
     y,
     size: 11.5,
@@ -234,7 +248,7 @@ export async function buildGiftRevealPdf(input: GiftRevealInput): Promise<Uint8A
     maxWidth: rightWidth,
     lineHeight: 17,
   });
-  if (input.deliveryWindowDates) {
+  if (!input.digitalOnly && input.deliveryWindowDates) {
     y -= 14;
     y = drawParagraph(inside, `Arriving: ${input.deliveryWindowDates}`, {
       x: rightX,
@@ -249,7 +263,7 @@ export async function buildGiftRevealPdf(input: GiftRevealInput): Promise<Uint8A
     y -= 14;
   }
   y -= 26;
-  drawParagraph(inside, `${GIFT_REVEAL_COPY.withLove}\n___________`, {
+  drawParagraph(inside, `${copy.withLove}\n___________`, {
     x: rightX,
     y,
     size: 13,
@@ -259,7 +273,7 @@ export async function buildGiftRevealPdf(input: GiftRevealInput): Promise<Uint8A
     lineHeight: 20,
   });
 
-  inside.drawText(GIFT_REVEAL_COPY.back, { x: leftX, y: 78, size: 9, font: sans, color: COLORS.muted });
+  inside.drawText(copy.back, { x: leftX, y: 78, size: 9, font: sans, color: COLORS.muted });
   if (input.orderNumber) {
     inside.drawText(`Order ${input.orderNumber}`, { x: rightX, y: 78, size: 9, font: sans, color: COLORS.muted });
   }

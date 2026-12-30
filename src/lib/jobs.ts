@@ -16,12 +16,10 @@ export function withJobLock<T>(id: string, task: () => Promise<T>): Promise<T> {
   }
   const previous = locks.get(id) ?? Promise.resolve();
   const current = previous.then(task, task);
-  locks.set(
-    id,
-    current.finally(() => {
-      if (locks.get(id) === current) locks.delete(id);
-    }),
-  );
+  // Only the caller owns the rejection. A settled tail must release its own slot.
+  const release = () => { if (locks.get(id) === tail) locks.delete(id); };
+  const tail = current.then(release, release);
+  locks.set(id, tail);
   return current;
 }
 
@@ -86,13 +84,20 @@ export function paidSessionFor(job: PreviewJob, sessionId: string): PaidSession 
   return job.paidSessions?.find((paid) => paid.sessionId === sessionId);
 }
 
+/** A second payment is evidence for support, never authority over the first order. */
+export function isPrimaryPayment(job: PreviewJob, sessionId: string): boolean {
+  return Boolean(sessionId && job.paidAt && job.checkout?.sessionId === sessionId && !paidSessionFor(job, sessionId)?.needsReview);
+}
+
 export function toPublicPreview(job: PreviewJob, sessionId?: string): PublicPreview {
   const style = isStyleId(job.styleId) ? getStyle(job.styleId) : undefined;
   const paid = Boolean(job.paidAt);
   const session = sessionId ? paidSessionFor(job, sessionId) : undefined;
   const selection = session?.selection ?? job.checkout?.selection ?? null;
   const digitalBump = selection?.digitalBump ?? false;
-  const needsReview = session?.needsReview ?? Boolean(job.needsReview);
+  const primary = Boolean(sessionId && isPrimaryPayment(job, sessionId));
+  const needsReview = Boolean(session && !primary);
+  const canDownload = primary && !job.refundRequestedAt && !job.cancelledAt && job.fulfillmentStatus !== "cancelled";
   const deleteAfter = paid
     ? job.deliveredAt
       ? purchasedDeleteAfter(new Date(job.deliveredAt)).toISOString()
@@ -109,9 +114,9 @@ export function toPublicPreview(job: PreviewJob, sessionId?: string): PublicPrev
     errorCode: job.errorCode,
     hasPreview: Boolean(job.preview),
     paid,
-    fulfillmentStatus: job.fulfillmentStatus,
-    fulfillmentError: job.fulfillmentError,
-    artelo: job.artelo
+    fulfillmentStatus: primary ? job.fulfillmentStatus : "idle",
+    fulfillmentError: primary ? job.fulfillmentError : undefined,
+    artelo: primary && job.artelo
       ? {
           mode: job.artelo.mode,
           id: job.artelo.id,
@@ -120,16 +125,16 @@ export function toPublicPreview(job: PreviewJob, sessionId?: string): PublicPrev
         }
       : null,
     checkoutMode: job.checkout?.mode ?? null,
-    checkoutSessionId: session?.sessionId ?? job.checkout?.sessionId ?? null,
+    checkoutSessionId: primary ? sessionId! : null,
     previewNum: job.previewNum ?? null,
     previewsLeft: Math.max(0, PRODUCT.previewsPerVisitor - (job.previewNum ?? 1)),
     loadTimeMs: job.loadTimeMs ?? null,
-    giftRevealReady: Boolean(paid && job.giftReveal),
-    digitalFileReady: Boolean(paid && (digitalBump || selection?.digitalOnly) && job.print),
+    giftRevealReady: Boolean(canDownload && job.giftReveal),
+    digitalFileReady: Boolean(canDownload && (digitalBump || selection?.digitalOnly) && job.print),
     orderSelection: selection,
     needsReview,
-    purchaseEventId: paid ? job.orderTracking?.purchaseEventId ?? null : null,
-    expectedDelivery: paid ? job.expectedDelivery ?? null : null,
+    purchaseEventId: primary ? job.orderTracking?.purchaseEventId ?? null : null,
+    expectedDelivery: primary ? job.expectedDelivery ?? null : null,
   };
 }
 

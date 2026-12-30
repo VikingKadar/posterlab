@@ -1,3 +1,5 @@
+import { containsPrivateLink } from "@/lib/analytics-url";
+
 /** Shared canonical tracking contract. Keep these eight names unchanged. */
 export const TRACKING_EVENT_NAMES = [
   "landing_view",
@@ -56,7 +58,7 @@ export function sanitizeAttribution(input: unknown): Attribution {
   const result: Attribution = {};
   for (const key of ATTRIBUTION_KEYS) {
     const value = source[key];
-    if (typeof value === "string" && value.trim()) result[key] = value.trim().slice(0, 200);
+    if (typeof value === "string" && value.trim() && !containsPrivateLink(value)) result[key] = value.trim().slice(0, 200);
   }
   const ts = Number(source.fbclid_ts);
   if (Number.isFinite(ts) && ts > 0) result.fbclid_ts = Math.floor(ts);

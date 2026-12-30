@@ -8,6 +8,7 @@ import { parseOrderSelection, quoteOrder } from "@/lib/product";
 import { shippingFromStripeFields } from "@/lib/shipping";
 import { constructStripeEvent, onCheckoutCompleted, persistPaidSessionForDurableQueue } from "@/lib/stripe-checkout";
 import { recordPaidOrder } from "@/server/fulfillment-steps";
+import { assertLiveReady } from "@/server/env-guard";
 import type { RedisLike } from "@/server/redis";
 
 export const runtime = "nodejs";
@@ -38,6 +39,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ received: true });
   }
   const session = event.data.object as Stripe.Checkout.Session;
+  const live = Boolean(event.livemode || session.livemode || session.id.startsWith("cs_live_"));
+  if (live !== Boolean(process.env.STRIPE_SECRET_KEY?.startsWith("sk_live_"))) {
+    return NextResponse.json({ error: "PAYMENT_MODE_MISMATCH" }, { status: 503 });
+  }
+  if (live) {
+    try { assertLiveReady(process.env); }
+    catch { return NextResponse.json({ error: "LIVE_CHECKOUT_BLOCKED" }, { status: 503 }); }
+    if (process.env.ALLOW_LIVE_STRIPE !== "true") return NextResponse.json({ error: "LIVE_CHECKOUT_BLOCKED" }, { status: 503 });
+  }
   if (session.payment_status !== "paid") {
     return NextResponse.json({ received: true });
   }
@@ -48,6 +58,7 @@ export async function POST(request: Request) {
 
   let selection;
   try {
+    if (!meta.frame || !meta.pack || meta.digital_bump == null) throw new Error("Missing paid selection");
     selection = parseOrderSelection({
       frame: meta.frame,
       pack: meta.pack,
@@ -76,7 +87,7 @@ export async function POST(request: Request) {
   }
 
   const useDurableQueue = durableQueueConfigured();
-  if (process.env.NODE_ENV === "production" && !useDurableQueue) {
+  if ((live || process.env.NODE_ENV === "production") && !useDurableQueue) {
     return NextResponse.json({ error: "QSTASH_NOT_CONFIGURED" }, { status: 503 });
   }
 
@@ -87,8 +98,9 @@ export async function POST(request: Request) {
       shipping,
       selection,
       amountCents,
-      paidAt: new Date().toISOString(),
-      paymentIntentId: typeof session.payment_intent === "string" ? session.payment_intent : null,
+      paidAt: new Date(event.created * 1000).toISOString(),
+      paymentIntentId: typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id,
+      eventId: meta.event_id,
     });
     if (!persisted.ok) return NextResponse.json({ error: persisted.error }, { status: 500 });
     if (!persisted.enqueue) return NextResponse.json({ received: true }); // second paid or duplicate: no print job
@@ -98,8 +110,8 @@ export async function POST(request: Request) {
       orderId: posterlabOrderId(previewId),
       checkoutSessionId: session.id,
       previewId,
-      paidAtUnix: event.created,
-      paymentIntentId: typeof session.payment_intent === "string" ? session.payment_intent : null,
+      paidAtUnix: Math.floor(Date.parse(persisted.paidAt!) / 1000),
+      paymentIntentId: persisted.paymentIntentId,
     });
     const qstash = new Client({ token: process.env.QSTASH_TOKEN! });
     await qstash.publishJSON({

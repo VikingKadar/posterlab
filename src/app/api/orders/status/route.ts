@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { AppError } from "@/lib/errors";
 import { jsonError } from "@/lib/http";
 import { posterlabOrderId } from "@/lib/ids";
-import { listJobs, toPublicPreview } from "@/lib/jobs";
+import { isPrimaryPayment, listJobs, toPublicPreview } from "@/lib/jobs";
 import { SUPPORT_EMAIL } from "@/lib/site-config";
 
 export const runtime = "nodejs";
@@ -16,7 +16,7 @@ export async function POST(request: Request) {
     if (!orderId || !email) throw new AppError("Enter the order number and email.", 400);
 
     for (const job of await listJobs()) {
-      if (!job.paidAt) continue;
+      if (!job.checkout || !isPrimaryPayment(job, job.checkout.sessionId)) continue;
       const matchesId = posterlabOrderId(job.id).toLowerCase() === orderId || job.id.toLowerCase() === orderId.replace(/^pl/, "");
       const matchesEmail = job.shipping?.email.trim().toLowerCase() === email;
       if (!matchesId || !matchesEmail) continue;
@@ -27,7 +27,7 @@ export async function POST(request: Request) {
         fulfillmentStatus: preview.fulfillmentStatus,
         expectedDelivery: preview.expectedDelivery,
         paid: preview.paid,
-      });
+      }, { headers: { "Cache-Control": "private, no-store" } });
     }
 
     throw new AppError(`We couldn't find that order. Check the number in your confirmation email, or write to ${SUPPORT_EMAIL}.`, 404);

@@ -8,23 +8,20 @@ review_notes:
   - "Keep the AI-training sentence only if every image API used (incl. Google's) contractually does not train on inputs at the tier you pay for."
   - "Only promise to honor Global Privacy Control if the site actually does it."
   - "Legal basis for analytics/ad cookies for US visitors (consent vs legitimate interest) needs the lawyer's call."
-  - "Meta Pixel: Posterlab and Meta are joint controllers for collection and transmission (CJEU Fashion ID). Accept Meta's Controller Addendum in Business Manager."
-  - "Keep the session-recording sentence only if PostHog masks inputs and the upload/preview elements."
-  - "Signed DPAs (GDPR Art. 28) needed with every provider in the table; check DPF certification or SCCs per US provider."
+  - "Review each recipient's role, the applicable agreement, transfer safeguards and actual retention. No browser trackers in this version."
   - "Governing law and disputes: a Swedish AB selling to US consumers. The lawyer decides the governing-law wording."
 ---
 
 # Privacy Policy
 
-**Effective date:** December 22, 2026
+**Draft for review · December 29, 2026**
 
 ## The short version
 
 - We use your photo only to make your portrait.
-- If you don't order, your photo and preview are deleted automatically within 72 hours.
-- If you order, we keep them for 30 days after delivery to support your order, then delete them.
+- Your preview link can expire before the image is deleted. See the draft retention notes below.
 - We don't sell your personal information for money.
-- We use analytics and advertising tools to understand our site and measure our ads. You can opt out.
+- Analytics and ad measurement are optional and off by default. You can buy without them.
 - We're based in Sweden, so we follow the EU General Data Protection Regulation (GDPR) for everyone, wherever you live.
 
 ## Who we are
@@ -35,54 +32,53 @@ Posterlab is run by **PosterLab AB**, Fornuddsvägen 91, Sweden. We are the cont
 
 | What | Why we use it | Legal basis (GDPR) | How long we keep it |
 |---|---|---|---|
-| **Your photo and the previews made from it** | To create your preview and, if you order, your printed portrait | Performing our agreement with you, or steps you ask for before it | 72 hours without an order · 30 days after delivery |
+| **Your photo and the previews made from it** | To create your preview and, if you order, your printed portrait | Performing our agreement with you, or steps you ask for before it | [REVIEW] File deletion schedules and provider limits are being verified |
 | **Your email address** (if you give it) | To send your preview link, order emails and, if you agree, reminders and offers | Our agreement with you · your consent for marketing | Until you unsubscribe, or as long as needed for your order |
 | **Order details:** name, shipping address, email, items, price | To print, ship and support your order | Performing our agreement with you | 7 years for accounting records, as Swedish bookkeeping law requires |
 | **Payment details** | To take payment. Stripe processes your card; we only see limited details, such as card brand and last four digits | Performing our agreement with you | As part of accounting records |
-| **Device and usage data:** pages viewed, clicks, approximate location, browser, ad and campaign parameters, session recordings | To understand how the site is used, fix problems and measure our ads | our legitimate interest in understanding and improving our site (consent where the law requires it) | up to 12 months |
-| **Security data:** IP address, bot-check results | To prevent abuse and enforce the free-preview limit | Our legitimate interest in keeping the service safe | up to 30 days |
+| **Privacy choices** | To remember your selection on this browser | Respecting your choices | Up to 90 days |
+| **Optional measurement** | To measure visits to public pages and purchases using separate random identifiers | Your consent | [REVIEW] Confirm recipient retention before enabling |
+| **Security data:** IP address, bot-check results | To prevent abuse and enforce the free-preview limit | Our legitimate interest in keeping the service safe | [REVIEW] Confirm deletion schedule |
 
-## Session recordings
+## Essential cookies
 
-We record anonymized site sessions to improve the site. All inputs are masked, and your photos and previews are never recorded.
+Essential technology supports your preview, checkout and privacy settings. We do not record browsing sessions.
 
 ## Your photo
 
 - We use it only to create, print and deliver your portrait, and to help you if something goes wrong with your order.
 - We never sell it, and we never use it in our ads or on our site without asking you first.
-- We send your photo to Google Gemini with storage turned off, and we do not use your photos to train AI models.
+- For AI generation, our request asks Google Gemini to disable stored interaction history. Google may retain separate safety logs.
 - It's processed by the service providers that make your portrait possible: our image-generation provider, our upscaling provider and our print partner (see below).
 
 ## Who we share data with
 
-We share personal data only with service providers that help us run Posterlab, under contracts that limit how they can use it.
+These are the providers for the store and its optional features. What they receive depends on the service you use and your choices.
 
 | Provider | What they do |
 |---|---|
 | Vercel | Website hosting |
 | Vercel Blob (private file storage) and Upstash Redis (order and job status) | Database and temporary storage |
 | Cloudflare | Bot protection |
-| Google | Image generation · Google Analytics and Tag Manager |
+| Google | Image generation |
 | Topaz Labs | Upscaling your approved preview to print resolution |
 | Stripe | Payments |
 | Artelo (USA) | Printing, framing and shipping |
 | Resend | Order and service emails |
-| Meta | Measuring our Facebook and Instagram ads |
-| PostHog | Product analytics and session recordings |
+| Meta | Optional server-side ad measurement |
+| PostHog | Optional server-side analytics |
 
 We may also share data when the law requires it, or to protect our rights.
 
 ## Advertising and your choices
 
-We don't sell personal information for money. We do use Meta's advertising tools to measure our ads, which some US state privacy laws treat as "sharing" personal information for targeted advertising.
+Open **Your Privacy Choices** in the footer to reject optional tracking or allow analytics and ad measurement separately. We remember your selection in this browser for up to 90 days. You can change it at any time.
 
-You can opt out at any time with the **Your Privacy Choices** link in the footer. You can opt out of ad measurement by emailing viking@posterlab.ai.
+When enabled and allowed, PostHog can receive public page visits and purchase information for analytics. Meta can receive public page visits and purchase information for ad measurement. That can include the page path, order value, product options and a random identifier. Some states may treat advertising disclosures as sharing personal information. We keep photos, contact details and private links out of these events.
 
-When our site uses the Meta Pixel, Posterlab and Meta are jointly responsible for collecting that data and sending it to Meta. What Meta does with it afterwards is Meta's responsibility, described in Meta's own privacy policy.
+Global Privacy Control turns ad measurement off even if you previously allowed it. We do not treat a Do Not Track signal as consent. We do not change your settings based on that older signal.
 
-Some US state privacy laws apply only to businesses above certain size thresholds. We offer these choices to everyone anyway.
-
-To stop marketing emails, use the unsubscribe link in any email.
+Changing your choice stops future optional reporting for that permission once the change is saved. It does not undo previous disclosures. Contact us for help with earlier data.
 
 ## International transfers
 
@@ -119,7 +115,7 @@ Posterlab isn't meant for children under 16, and we don't knowingly collect pers
 
 ## Security
 
-We use encryption in transit, access controls and providers with strong security practices. Uploaded photos are kept in restricted storage and deleted on the schedule above.
+We use encryption in transit, access controls and providers with strong security practices. Uploaded photos are kept in restricted storage.
 
 ## Changes to this policy
 

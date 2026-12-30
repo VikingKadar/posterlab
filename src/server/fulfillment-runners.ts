@@ -4,7 +4,7 @@ import { sendOrderConfirmationEmail } from "@/lib/email";
 import { sendOrderTracking } from "@/lib/fulfillment";
 import { buildGiftRevealPdf } from "@/lib/gift-reveal";
 import { posterlabOrderId } from "@/lib/ids";
-import { readJob, withJobLock, writeJob } from "@/lib/jobs";
+import { isPrimaryPayment, readJob, withJobLock, writeJob } from "@/lib/jobs";
 import { PRODUCT, quoteOrder } from "@/lib/product";
 import { signedPrintUrl } from "@/lib/signed-url";
 import { readDataFile, writeDataFile } from "@/lib/storage";
@@ -12,12 +12,13 @@ import { getStyle } from "@/lib/styles";
 import { upscaleApprovedPreview, type UpscaleResult } from "@/lib/topaz";
 import type { ArteloOrderRecord, PreviewJob } from "@/lib/types";
 import { ArteloClient, buildArteloOrder, type PrintAddress } from "@/server/artelo-client";
-import type { StepName, StepRunner } from "@/server/fulfillment-steps";
+import { assertLiveReady } from "@/server/env-guard";
+import type { PaidOrder, StepName, StepRunner } from "@/server/fulfillment-steps";
 
 export type FulfillmentRunnerDeps = {
   sendOrderTracking?: (job: PreviewJob) => Promise<void>;
-  buildGiftPdf?: (input: { styleName: string; frame: "black" | "oak"; previewBytes: Buffer; orderNumber: string }) => Promise<Uint8Array>;
-  upscale?: (approved: Buffer, options?: { onSubmitted?: (processId: string) => Promise<void> }) => Promise<UpscaleResult>;
+  buildGiftPdf?: (input: { styleName: string; frame: "black" | "oak"; digitalOnly?: boolean; previewBytes: Buffer; orderNumber: string }) => Promise<Uint8Array>;
+  upscale?: (approved: Buffer, options?: { resumeProcessId?: string; onSubmitted?: (processId: string) => Promise<void> }) => Promise<UpscaleResult>;
   createArtelo?: (body: ReturnType<typeof buildArteloCreateOrder>) => Promise<ArteloOrderResult>;
   readJob?: (id: string) => Promise<PreviewJob | null>;
   writeJob?: (job: PreviewJob) => Promise<void>;
@@ -30,63 +31,96 @@ export function createFulfillmentRunners(deps: FulfillmentRunnerDeps = {}): Reco
   const write = deps.writeJob ?? writeJob;
   const readFile = deps.readDataFile ?? readDataFile;
   const writeFile = deps.writeDataFile ?? writeDataFile;
-  const track = deps.sendOrderTracking ?? sendOrderTracking;
-  const giftPdf = deps.buildGiftPdf ?? ((input) => buildGiftRevealPdf({ styleName: input.styleName, frame: input.frame, previewBytes: input.previewBytes, variant: "sneak", orderNumber: input.orderNumber }));
+  const giftPdf = deps.buildGiftPdf ?? ((input) => buildGiftRevealPdf({ styleName: input.styleName, frame: input.frame, digitalOnly: input.digitalOnly, previewBytes: input.previewBytes, variant: "sneak", orderNumber: input.orderNumber }));
   const upscale = deps.upscale ?? upscaleApprovedPreview;
   const mockArtelo = deps.createArtelo ?? createArteloOrder;
 
+  async function active(order: PaidOrder) {
+    const job = await read(order.previewId);
+    if (!job) throw new Error("JOB_NOT_FOUND");
+    if (order.cancelledAt || job.cancelledAt || job.fulfillmentStatus === "cancelled" ||
+        !isPrimaryPayment(job, order.checkoutSessionId)) return null;
+    if (job.refundRequestedAt) throw new Error("REFUND_RECONCILIATION_REQUIRED");
+    if (job.checkout!.amountCents !== quoteOrder(job.checkout!.selection).amountCents) throw new Error("ORDER_PRICE_MISMATCH");
+    if (order.checkoutSessionId.startsWith("cs_live_")) {
+      if (!process.env.STRIPE_SECRET_KEY?.startsWith("sk_live_") || process.env.ALLOW_LIVE_STRIPE !== "true") {
+        throw new Error("LIVE_ORDER_DISABLED");
+      }
+      assertLiveReady(process.env);
+    }
+    return job;
+  }
+
+  // Never hold the preview lock while polling Topaz. Merge just the finished step
+  // into a fresh record so a parallel cancellation or second payment survives.
+  async function commit(order: PaidOrder, patch: Pick<Partial<PreviewJob>,
+    "orderTracking" | "orderEmail" | "expectedDelivery" | "giftReveal" | "print" | "printMeta" | "fulfillmentStatus">) {
+    return withJobLock(order.previewId, async () => {
+      const fresh = await active(order);
+      if (!fresh) return;
+      await write({ ...fresh, ...patch, updatedAt: new Date().toISOString() });
+    });
+  }
+
   return {
     purchase_event: async (order) => {
-      const job = await read(order.previewId);
-      if (!job) throw new Error("JOB_NOT_FOUND");
-      await track(job);
-      const emailResult = await sendOrderConfirmationEmail(job);
-      job.orderEmail = { ...emailResult, sentAt: new Date().toISOString() };
-      job.expectedDelivery = job.checkout?.selection.digitalOnly
-        ? "Digital file available after payment is confirmed."
-        : expectedDeliveryWindow(job.paidAt ? new Date(job.paidAt) : new Date()).text;
-      await write(job);
+      const job = await active(order);
+      if (!job) return;
+      if (deps.sendOrderTracking) await deps.sendOrderTracking(job);
+      else await sendOrderTracking(job, (tracked) => commit(order, { orderTracking: tracked.orderTracking }));
+      const fresh = await active(order);
+      if (!fresh) return;
+      const emailResult = await sendOrderConfirmationEmail(fresh);
+      await commit(order, {
+        orderEmail: { ...emailResult, sentAt: emailResult.status === "sent" ? fresh.orderEmail?.sentAt ?? new Date().toISOString() : undefined },
+        expectedDelivery: fresh.checkout!.selection.digitalOnly
+          ? "Digital file available after payment is confirmed."
+          : expectedDeliveryWindow(new Date(fresh.paidAt!)).text,
+      });
     },
     gift_pdf: async (order) => {
-      const job = await read(order.previewId);
-      if (!job) throw new Error("JOB_NOT_FOUND");
-      if (job.giftReveal) return;
+      const job = await active(order);
+      if (!job || job.giftReveal) return;
       const style = getStyle(job.styleId);
-      const selection = job.checkout?.selection ?? { frame: "black", pack: "single", digitalBump: false };
+      const selection = job.checkout!.selection;
       const original = await readFile(job.originalPreview!.relativePath);
-      const pdf = await giftPdf({ styleName: style?.name ?? "Portrait", frame: selection.frame, previewBytes: original, orderNumber: posterlabOrderId(job.id) });
+      const pdf = await giftPdf({ styleName: style?.name ?? "Portrait", frame: selection.frame,
+        digitalOnly: selection.digitalOnly, previewBytes: original, orderNumber: posterlabOrderId(job.id) });
       const rel = `gifts/${job.id}.pdf`;
       await writeFile(rel, Buffer.from(pdf));
-      job.giftReveal = { relativePath: rel, mimeType: "application/pdf", bytes: pdf.byteLength };
-      await write(job);
+      await commit(order, { giftReveal: { relativePath: rel, mimeType: "application/pdf", bytes: pdf.byteLength } });
     },
     upscale: async (order, save) => {
-      const job = await read(order.previewId);
-      if (!job) throw new Error("JOB_NOT_FOUND");
-      if (job.print) return;
+      const job = await active(order);
+      if (!job) return;
+      const digitalOnly = job.checkout!.selection.digitalOnly;
+      if (job.print) {
+        if (digitalOnly) await commit(order, { fulfillmentStatus: "ordered" });
+        return;
+      }
       const original = await readFile(job.originalPreview!.relativePath);
-      // Persist topazProcessId BEFORE polling so a retry never pays for a second Topaz job.
-      const result = await upscale(original, { onSubmitted: async (processId) => save({ topazProcessId: processId }) });
+      const result = await upscale(original, {
+        resumeProcessId: order.topazProcessId,
+        onSubmitted: async (processId) => save({ topazProcessId: processId }),
+      });
       const rel = `prints/${job.id}.jpg`;
       await writeFile(rel, result.bytes);
-      job.print = { relativePath: rel, mimeType: "image/jpeg", bytes: result.bytes.length };
-      job.printMeta = { width: PRODUCT.printWidth, height: PRODUCT.printHeight, dpi: PRODUCT.printDpi, upscaleProvider: result.provider, model: result.model, processId: result.processId };
-      await write(job);
+      await commit(order, {
+        print: { relativePath: rel, mimeType: "image/jpeg", bytes: result.bytes.length },
+        printMeta: { width: PRODUCT.printWidth, height: PRODUCT.printHeight, dpi: PRODUCT.printDpi, upscaleProvider: result.provider, model: result.model, processId: result.processId },
+        ...(digitalOnly ? { fulfillmentStatus: "ordered" } : {}),
+      });
     },
     artelo: async (order) => {
       await withJobLock(order.previewId, async () => {
-        const job = await read(order.previewId);
-        if (!job) throw new Error("JOB_NOT_FOUND");
-        // Never print a cancelled (or already submitted) order, even if the Redis
-        // cancelledAt flag was not written because cancelPaidOrder hit LOCK_BUSY.
-        if (job.artelo || job.cancelledAt || job.fulfillmentStatus === "cancelled") return;
+        const job = await active(order);
+        if (!job || job.artelo) return;
         const style = getStyle(job.styleId);
-        const selection = job.checkout?.selection ?? { frame: "black", pack: "single", digitalBump: false };
-        if (selection.digitalOnly) {
-          job.fulfillmentStatus = "ordered";
-          await write(job);
-          return;
-        }
+        const selection = job.checkout!.selection;
+        if (selection.digitalOnly) return;
+        if (!job.print || !job.shipping) throw new Error("ORDER_NOT_PREPARED");
+        const paidMs = Date.parse(job.paidAt!);
+        if (!Number.isFinite(paidMs) || Date.now() < paidMs + 3_600_000) throw new Error("CANCELLATION_WINDOW_OPEN");
         const quote = quoteOrder(selection, style?.name);
         const artworkUrl = signedPrintUrl(job.id);
         const createdAt = job.paidAt ?? new Date().toISOString();
@@ -104,7 +138,7 @@ export function createFulfillmentRunners(deps: FulfillmentRunnerDeps = {}): Reco
             email: job.shipping!.email,
             phone: job.shipping!.phone,
           };
-          const isTestOrder = process.env.ARTELO_ALLOW_LIVE_ORDERS !== "true";
+          const isTestOrder = !order.checkoutSessionId.startsWith("cs_live_") || process.env.ARTELO_ALLOW_LIVE_ORDERS !== "true";
           const body = buildArteloOrder({
             orderId: order.orderId,
             createdAt,

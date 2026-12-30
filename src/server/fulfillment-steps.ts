@@ -67,6 +67,10 @@ export async function runFulfillment(
   return withRedisLock(redis, key(checkoutSessionId), 330, async () => {
     const order = await redis.get<PaidOrder>(key(checkoutSessionId));
     if (!order) throw new Error("ORDER_NOT_FOUND");
+    if (order.checkoutSessionId !== checkoutSessionId) throw new Error("ORDER_SESSION_MISMATCH");
+    if (order.cancelledAt) return order;
+    if (options.phase !== undefined && options.phase !== "prepare" && options.phase !== "artelo") throw new Error("INVALID_PHASE");
+    if (options.phase === "artelo" && !order.steps.upscale) throw new Error("ORDER_NOT_PREPARED");
     const steps: readonly StepName[] =
       options.phase === "prepare" ? ["purchase_event", "gift_pdf", "upscale"] : options.phase === "artelo" ? ["artelo"] : STEPS;
     const persist = async () => { await redis.set(key(checkoutSessionId), order); };

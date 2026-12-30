@@ -1,13 +1,13 @@
 import Stripe from "stripe";
+import { applyVerifiedPayment } from "@/lib/payment-record";
 import { AppError } from "@/lib/errors";
+import { createId } from "@/lib/ids";
 import { fulfillPaidPreview, type FulfillmentResult } from "@/lib/fulfillment";
 import { readJob, withJobLock, writeJob } from "@/lib/jobs";
 import { parseOrderSelection, quoteOrder, selectionEquals, type OrderSelection } from "@/lib/product";
 import { shippingFromStripeFields } from "@/lib/shipping";
 import { getStyle } from "@/lib/styles";
-import { flattenAttributionForStripe, type AttributionState } from "@/lib/attribution";
-import { dispatchTrackingEvent, newEventId } from "@/lib/tracking";
-import { sanitizeAttribution, type Attribution } from "@/lib/tracking-events";
+import { newEventId } from "@/lib/tracking";
 import type { ShippingAddress } from "@/lib/types";
 import { assertLiveReady } from "@/server/env-guard";
 
@@ -53,9 +53,6 @@ function stripeMetadata(
   selection: OrderSelection,
   eventId: string,
   amountCents: number,
-  attribution: Attribution,
-  attributionState?: AttributionState,
-  tracking?: CheckoutTrackingContext,
 ): Record<string, string> {
   const metadata: Record<string, string> = {
     preview_id: previewId,
@@ -67,18 +64,6 @@ function stripeMetadata(
     event_id: eventId,
     order_total_cents: String(amountCents),
   };
-  const flattened = attributionState
-    ? flattenAttributionForStripe(attributionState)
-    : Object.fromEntries(
-        Object.entries(attribution)
-          .filter(([, value]) => value !== undefined && value !== null)
-          .map(([key, value]) => [key, String(value).slice(0, 500)]),
-      );
-  for (const [key, value] of Object.entries(flattened)) {
-    if (value && key.length <= 40 && value.length <= 500) metadata[key] = value;
-  }
-  if (tracking?.fbp) metadata.fbp = tracking.fbp.slice(0, 500);
-  if (tracking?.fbc) metadata.fbc = tracking.fbc.slice(0, 500);
   return metadata;
 }
 
@@ -91,8 +76,7 @@ export async function createCheckoutForPreview(input: {
   origin: string;
   selection?: unknown;
   attribution?: unknown;
-  attributionState?: AttributionState;
-  trackingContext?: CheckoutTrackingContext;
+  privacyRef?: string;
 }): Promise<CheckoutResponse> {
   const initial = await readJob(input.previewId);
   if (!initial) throw new AppError("Preview not found.", 404);
@@ -103,7 +87,6 @@ export async function createCheckoutForPreview(input: {
   const selection = parseOrderSelection(input.selection ?? initial.checkout?.selection ?? {});
   const style = getStyle(initial.styleId);
   const quote = quoteOrder(selection, style?.name);
-  const attribution = sanitizeAttribution(input.attribution);
   const base = input.origin.replace(/\/$/, "");
 
   if (
@@ -113,6 +96,16 @@ export async function createCheckoutForPreview(input: {
     selectionEquals(initial.checkout.selection, selection) &&
     initial.checkout.amountCents === quote.amountCents
   ) {
+    if (initial.checkout.privacyRef && initial.checkout.privacyRef !== input.privacyRef) {
+      // A shared or restored checkout must never inherit someone else's decision.
+      await withJobLock(initial.id, async () => {
+        const fresh = await readJob(initial.id);
+        if (fresh?.checkout && !fresh.paidAt && fresh.checkout.sessionId === initial.checkout?.sessionId) {
+          delete fresh.checkout.privacyRef;
+          await writeJob(fresh);
+        }
+      });
+    }
     return {
       url: initial.checkout.url,
       mode: initial.checkout.mode,
@@ -130,12 +123,14 @@ export async function createCheckoutForPreview(input: {
   }
 
   const eventId = newEventId();
+  // The event reference here is internal to the payment, separate from analytics.
   const previousStripeSessionId = initial.checkout?.mode === "stripe" ? initial.checkout.sessionId : undefined;
 
   // Create the Stripe session (or a mock) OUTSIDE the job lock so the webhook can still
   // complete while a slow checkout-session request is in flight.
   let mode: "mock" | "stripe" = "mock";
-  let sessionId = `mock_cs_${initial.id}`;
+  // Keep the mock receipt credential independent of the preview URL.
+  let sessionId = `mock_cs_${createId()}`;
   let sessionUrl = `${base}/checkout/mock?preview=${encodeURIComponent(initial.id)}`;
   const secret = process.env.STRIPE_SECRET_KEY;
   if (secret) {
@@ -155,9 +150,6 @@ export async function createCheckoutForPreview(input: {
       selection,
       eventId,
       quote.amountCents,
-      attribution,
-      input.attributionState,
-      input.trackingContext,
     );
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
@@ -205,41 +197,12 @@ export async function createCheckoutForPreview(input: {
       eventId,
       selection,
       amountCents: quote.amountCents,
-      tracking: input.trackingContext,
+      privacyRef: mode === "stripe" && sessionId.startsWith("cs_live_") ? input.privacyRef : undefined,
     };
-    if (input.attributionState) {
-      fresh.attribution = {
-        firstTouch: input.attributionState.firstTouch,
-        lastTouch: input.attributionState.lastTouch,
-      };
-    }
+    delete fresh.attribution;
+    delete fresh.visitorId;
     fresh.updatedAt = new Date().toISOString();
     await writeJob(fresh);
-
-    if (mode === "stripe") {
-      await dispatchTrackingEvent({
-        event: "checkout_started",
-        eventId,
-        distinctId: fresh.visitorId || fresh.sessionId,
-        properties: {
-          value: quote.valueDollars,
-          currency: "USD",
-          items: quote.itemNames,
-          frame: selection.frame,
-          pack: selection.pack,
-          digital_bump: selection.digitalBump,
-        },
-        url: `${base}/preview`,
-        attribution,
-        userData: {
-          visitorId: fresh.visitorId || fresh.sessionId,
-          ip: input.trackingContext?.ip,
-          userAgent: input.trackingContext?.userAgent,
-          fbp: input.trackingContext?.fbp,
-          fbc: input.trackingContext?.fbc,
-        },
-      });
-    }
 
     return {
       url: sessionUrl,
@@ -290,17 +253,17 @@ export async function onCheckoutCompleted(session: Stripe.Checkout.Session): Pro
     return { ok: false, retry: false, error: "This preview has no checkout record." };
   }
   if (job.checkout.sessionId !== session.id) {
-    console.error(
-      `[checkout] paid session ${session.id} differs from the open checkout ${job.checkout.sessionId} for preview ${previewId}; still recording the paid order.`,
-    );
+    console.error("[checkout] Recording a payment from an older checkout.");
   }
   let selection;
   try {
+    const own = job.checkout.sessionId === session.id ? job.checkout.selection : undefined;
+    if (!own && (!meta.frame || !meta.pack || meta.digital_bump == null)) throw new Error("Missing paid selection");
     selection = parseOrderSelection({
-      frame: meta.frame ?? job.checkout.selection.frame,
-      pack: meta.pack ?? job.checkout.selection.pack,
-      digital_bump: meta.digital_bump ?? String(job.checkout.selection.digitalBump),
-      digital_only: meta.digital_only ?? String(Boolean(job.checkout.selection.digitalOnly)),
+      frame: meta.frame ?? own?.frame,
+      pack: meta.pack ?? own?.pack,
+      digital_bump: meta.digital_bump ?? String(Boolean(own?.digitalBump)),
+      digital_only: meta.digital_only ?? String(Boolean(own?.digitalOnly)),
     });
   } catch {
     return { ok: false, retry: false, error: "Checkout metadata has an invalid product selection." };
@@ -331,6 +294,8 @@ export async function onCheckoutCompleted(session: Stripe.Checkout.Session): Pro
     stripeSessionId: session.id,
     shipping,
     checkoutMode: "stripe",
+    paymentIntentId: typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id,
+    eventId: meta.event_id,
     paidAt: new Date().toISOString(),
     selection,
     amountCents: quote.amountCents,
@@ -341,7 +306,7 @@ export async function onCheckoutCompleted(session: Stripe.Checkout.Session): Pro
  * Persists a verified paid Stripe session for the durable QStash path (no synchronous
  * fulfillment). Acquires the job lock, re-reads fresh, and records paidAt/shipping/
  * paidSessions/checkout/fulfillmentStatus. A second distinct paid session is marked
- * needsReview and NOT enqueued; a duplicate of the same session is a no-op.
+ * needsReview and never enqueued. Only the original order may resume on retry.
  */
 export async function persistPaidSessionForDurableQueue(input: {
   previewId: string;
@@ -351,45 +316,16 @@ export async function persistPaidSessionForDurableQueue(input: {
   amountCents: number;
   paidAt: string;
   paymentIntentId?: string | null;
-}): Promise<{ ok: boolean; enqueue: boolean; error?: string }> {
+  eventId?: string;
+  tracking?: CheckoutTrackingContext;
+}): Promise<{ ok: boolean; enqueue: boolean; error?: string; paidAt?: string; paymentIntentId?: string | null }> {
   return withJobLock(input.previewId, async () => {
     const job = await readJob(input.previewId);
     if (!job) return { ok: false, enqueue: false, error: "Unknown preview." };
-    const paidSessions = job.paidSessions ?? [];
-    const thisPaid = paidSessions.find((paid) => paid.sessionId === input.sessionId);
-
-    if (job.paidAt && !thisPaid) {
-      job.paidSessions = [
-        ...paidSessions,
-        { sessionId: input.sessionId, selection: input.selection, amountCents: input.amountCents, paidAt: input.paidAt, needsReview: true },
-      ];
-      job.needsReview = true;
-      job.updatedAt = new Date().toISOString();
-      await writeJob(job);
-      return { ok: true, enqueue: false };
-    }
-    if (job.paidAt && thisPaid) {
-      // Same-session Stripe retry after a transient recordPaidOrder/publish failure:
-      // still enqueue (recordPaidOrder NX and QStash deduplicationId are idempotent).
-      return { ok: true, enqueue: true };
-    }
-
-    job.paidAt = input.paidAt;
-    job.shipping = input.shipping;
-    job.paymentIntentId = input.paymentIntentId ?? null;
-    job.paidSessions = [{ sessionId: input.sessionId, selection: input.selection, amountCents: input.amountCents, paidAt: input.paidAt }];
-    job.checkout = {
-      mode: "stripe",
-      sessionId: input.sessionId,
-      url: job.checkout?.url ?? "",
-      eventId: job.checkout?.eventId ?? "",
-      selection: input.selection,
-      amountCents: input.amountCents,
-      tracking: job.checkout?.tracking,
-    };
-    job.fulfillmentStatus = "generating";
+    const action = applyVerifiedPayment(job, { ...input, mode: "stripe" });
     job.updatedAt = new Date().toISOString();
+    // Rebuilding the session indexes on replay also repairs partial store writes.
     await writeJob(job);
-    return { ok: true, enqueue: true };
+    return { ok: true, enqueue: action !== "stop", paidAt: job.paidAt, paymentIntentId: job.paymentIntentId };
   });
 }

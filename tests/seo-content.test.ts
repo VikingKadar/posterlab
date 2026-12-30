@@ -3,8 +3,17 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import sitemap from "@/app/sitemap";
 import { productJsonLd } from "@/lib/seo";
+import { frontmatterField, markdownToHtml } from "@/lib/markdown";
 
 const ROOT = process.cwd();
+it.each(["\n","\r\n"])("renders the privacy title once regardless of line endings %#", newline => {
+  const policy = readFileSync(path.join(ROOT, "content/pages/privacy.md"), "utf8").replace(/\r?\n/g, newline);
+  const title = frontmatterField(policy, "title");
+  expect(title).toBe("Privacy Policy");
+  const body = markdownToHtml(policy, { skipTitle: title });
+  expect(body).not.toContain("<h1");
+  expect(body).toContain("Your Privacy Choices");
+});
 const FORBIDDEN = /archival|solid wood|no glare|museum-grade/i;
 const TEXT_EXTENSION = /\.(ts|tsx|js|jsx|md|txt|html|json|css)$/;
 

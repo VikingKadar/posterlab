@@ -3,6 +3,8 @@ import { AppError } from "@/lib/errors";
 import { clientIp, jsonError } from "@/lib/http";
 import { processPreview, startPreview } from "@/lib/previews";
 import { ensureSession } from "@/lib/session";
+import { flowsEnabled } from "@/lib/flows-mode";
+import { validatePhotoPermission } from "@/lib/photo-permission";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -13,15 +15,19 @@ export async function POST(request: Request) {
     const sessionId = await ensureSession();
     const form = await request.formData();
     const styleId = String(form.get("styleId") ?? "");
+    const local = flowsEnabled();
+    if (local) validatePhotoPermission(styleId, form);
     const turnstileToken = form.get("turnstileToken");
-    const visitorId = form.get("visitorId");
     const photo = await readPhoto(form.get("photo"));
     if (!photo) throw new AppError("Upload a photo to continue.");
     const created = await startPreview({
       sessionId,
-      visitorId: typeof visitorId === "string" ? visitorId : undefined,
       ip: clientIp(request.headers),
       styleId,
+      ...(local && styleId === "C5" ? {
+        memorialName: String(form.get("memorialName") ?? ""),
+        memorialYears: String(form.get("memorialYears") ?? ""),
+      } : {}),
       turnstileToken: typeof turnstileToken === "string" ? turnstileToken : undefined,
       files: [{ bytes: photo }],
     });

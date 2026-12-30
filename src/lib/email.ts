@@ -29,7 +29,7 @@ export function buildOrderConfirmationEmail(job: PreviewJob): { subject: string;
   const frameName = selection && !digitalOnly ? getFrame(selection.frame).name : null;
   const total = quote ? formatUsd(quote.amountCents) : "";
   const deliveryLine = digitalOnly
-    ? "Your digital file and printable Gift Reveal are ready on the confirmation page."
+    ? "Download your digital file and printable Gift Reveal on the confirmation page once they are ready."
     : `Estimated arrival ${window.text}. ${cutoff.deliveryNote}`;
 
   const subject = `Posterlab order ${orderId} is confirmed`;
@@ -44,7 +44,7 @@ export function buildOrderConfirmationEmail(job: PreviewJob): { subject: string;
     deliveryLine,
     "",
     `Questions: ${SUPPORT_EMAIL}`,
-    "Printed & framed in the USA. Made with AI from your photo.",
+    digitalOnly ? "Made with AI from your photo." : "Printed & framed in the USA. Made with AI from your photo.",
   ]
     .filter(Boolean)
     .join("\n");
@@ -59,7 +59,7 @@ export function buildOrderConfirmationEmail(job: PreviewJob): { subject: string;
   <p>Total: ${escapeHtml(total)}</p>
   <p>${escapeHtml(deliveryLine)}</p>
   <p>Questions: <a href="mailto:${escapeHtml(SUPPORT_EMAIL)}">${escapeHtml(SUPPORT_EMAIL)}</a></p>
-  <p style="color:#5a5651">Made with AI from your photo. Printed &amp; framed in the USA.</p>
+  <p style="color:#5a5651">Made with AI from your photo.${digitalOnly ? "" : " Printed &amp; framed in the USA."}</p>
 </body></html>`;
 
   return { subject, text, html };
@@ -96,6 +96,7 @@ export async function sendOrderConfirmationEmail(job: PreviewJob): Promise<Order
       method: "POST",
       headers: {
         Authorization: `Bearer ${resendKey}`,
+        "Idempotency-Key": `order-confirmation/${posterlabOrderId(job.id)}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({

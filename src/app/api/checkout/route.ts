@@ -1,19 +1,8 @@
 import { NextResponse } from "next/server";
 import { appOrigin } from "@/lib/env";
-import { AppError } from "@/lib/errors";
-import { clientIp, jsonError } from "@/lib/http";
-import { isJobId } from "@/lib/ids";
+import { previewError, previewHeaders, requireOwnedPreview } from "@/lib/preview-access";
 import { createCheckoutForPreview } from "@/lib/stripe-checkout";
-import {
-  FIRST_TOUCH_COOKIE,
-  LAST_TOUCH_COOKIE,
-  lastTouchAttribution,
-  mergeTouches,
-  parseTouch,
-  touchFromSearch,
-} from "@/lib/attribution";
-import { fbcFromFbclid, readCookie } from "@/lib/tracking";
-import { sanitizeAttribution } from "@/lib/tracking-events";
+import { requestGrant, sameOrigin } from "@/lib/privacy-store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -26,34 +15,9 @@ export async function POST(request: Request) {
       pack?: unknown;
       digitalBump?: unknown;
       digitalOnly?: unknown;
-      attribution?: unknown;
-      firstTouch?: unknown;
-      lastTouch?: unknown;
     };
-    const previewId = body.previewId ?? "";
-    if (!isJobId(previewId)) throw new AppError("Preview not found.", 404);
-    const cookieHeader = request.headers.get("cookie");
-    const incoming = sanitizeAttribution(body.attribution);
-    const attributionState = mergeTouches(
-      parseTouch(readCookie(cookieHeader, FIRST_TOUCH_COOKIE) ?? JSON.stringify(body.firstTouch ?? {})),
-      parseTouch(readCookie(cookieHeader, LAST_TOUCH_COOKIE) ?? JSON.stringify(body.lastTouch ?? {})),
-      { ...incoming, ...touchFromSearch("") },
-    );
-    if (Object.keys(incoming).length > 0) {
-      attributionState.lastTouch = { ...attributionState.lastTouch, ...incoming };
-    }
-    const attribution = lastTouchAttribution(attributionState);
-    const trackingContext = {
-      ip: clientIp(request.headers),
-      userAgent: request.headers.get("user-agent") ?? undefined,
-      fbp: readCookie(cookieHeader, "_fbp"),
-      fbc:
-        readCookie(cookieHeader, "_fbc") ??
-        fbcFromFbclid(
-          typeof attribution.fbclid === "string" ? attribution.fbclid : undefined,
-          attribution.fbclid_ts,
-        ),
-    };
+    const { id: previewId } = await requireOwnedPreview(body.previewId);
+    const grant = sameOrigin(request) ? await requestGrant(request.headers) : null;
     const checkout = await createCheckoutForPreview({
       previewId,
       origin: appOrigin(request),
@@ -63,12 +27,10 @@ export async function POST(request: Request) {
         digitalBump: body.digitalBump,
         digitalOnly: body.digitalOnly,
       },
-      attribution,
-      attributionState,
-      trackingContext,
+      privacyRef: grant?.ref,
     });
-    return NextResponse.json(checkout);
+    return NextResponse.json(checkout, { headers: previewHeaders });
   } catch (error) {
-    return jsonError(error);
+    return previewError(error);
   }
 }

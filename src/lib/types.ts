@@ -54,11 +54,15 @@ export type CheckoutRecord = {
   eventId: string;
   selection: OrderSelection;
   amountCents: number;
+  /** Reference to a revocable grant. Never from browser JSON or Stripe metadata. */
+  privacyRef?: string;
+  /** Legacy records only, never used to measure orders. */
   tracking?: CheckoutTrackingContext;
 };
 
 export type PaidSession = {
   sessionId: string;
+  paymentIntentId?: string | null;
   selection: OrderSelection;
   amountCents: number;
   paidAt: string;
@@ -105,6 +109,8 @@ export type PreviewJob = {
   needsReview?: boolean;
   /** Set when the customer cancels within the 1-hour window, before Artelo submission. */
   cancelledAt?: string;
+  /** Persisted before contacting Stripe. A timeout is not proof the refund failed. */
+  refundRequestedAt?: string;
   /** Stripe refund id (or local mock id), set once when the cancellation refund succeeds. */
   refundId?: string;
   /** Stripe payment intent id used for cancellation refunds. */

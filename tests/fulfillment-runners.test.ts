@@ -79,6 +79,56 @@ describe("fulfillment runners", () => {
 });
 
 describe("persistPaidSessionForDurableQueue", () => {
+  it("keeps payment B under review on replay while A can recover and print once", async () => {
+    const job = paidJob({ paidAt: undefined, paidSessions: [], fulfillmentStatus: "idle",
+      print: { relativePath: "prints/test.jpg", mimeType: "image/jpeg", bytes: 42 } });
+    await writeJob(job);
+    const base = {
+      previewId: job.id,
+      shipping,
+      selection: { frame: "black", pack: "single", digitalBump: false } as const,
+      amountCents: 9900,
+      paidAt: "2026-12-22T10:01:00.000Z",
+    };
+    const a = { ...base, sessionId: "cs_A", paymentIntentId: "pi_A" };
+    const b = {
+      ...base,
+      sessionId: "cs_B",
+      paymentIntentId: "pi_B",
+      amountCents: 14900,
+      selection: { ...base.selection, pack: "two_pack" as const },
+    };
+    const queued: string[] = [];
+    for (const payment of [a, b, b, a]) {
+      const decision = await persistPaidSessionForDurableQueue(payment);
+      expect(decision.ok).toBe(true);
+      if (decision.enqueue) queued.push(payment.sessionId);
+    }
+
+    expect(queued).toEqual(["cs_A", "cs_A"]);
+    const saved = (await readJob(job.id))!;
+    expect(saved.paidSessions).toMatchObject([
+      { sessionId: "cs_A", amountCents: 9900 },
+      { sessionId: "cs_B", amountCents: 14900, needsReview: true, paymentIntentId: "pi_B" },
+    ]);
+    expect(saved.checkout?.sessionId).toBe("cs_A");
+    expect(saved.paymentIntentId).toBe("pi_A");
+    expect(saved.needsReview).toBe(true);
+
+    const prints: number[] = [];
+    const runners = createFulfillmentRunners({
+      createArtelo: async (body) => {
+        prints.push(...body.items.map((item) => item.quantity));
+        return { mode: "mock", id: "sample", status: "Ignored", isTestOrder: true, orderId: body.orderId };
+      },
+    });
+    for (const checkoutSessionId of queued) {
+      await runners.artelo({ orderId: "pl-x", checkoutSessionId, previewId: job.id, paidAtUnix: 1, steps: {} }, async () => undefined);
+    }
+    expect(prints).toEqual([1]);
+    expect((await readJob(job.id))?.paidSessions?.[1].needsReview).toBe(true);
+  });
+
   it("re-enqueues a same-session Stripe retry and marks a second distinct session needsReview", async () => {
     const id = "ab".repeat(16);
     await writeJob(paidJob());

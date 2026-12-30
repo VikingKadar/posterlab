@@ -68,9 +68,9 @@ export function SiteHeader() {
               </li>
             ))}
             <li>
-              <Link href="/order-status" className="flex min-h-11 items-center text-ink" onClick={() => setOpen(false)}>
+              <a href="/order-status" className="flex min-h-11 items-center text-ink" onClick={() => setOpen(false)}>
                 Order status
-              </Link>
+              </a>
             </li>
             <li>
               <Link href="/contact" className="flex min-h-11 items-center text-ink" onClick={() => setOpen(false)}>

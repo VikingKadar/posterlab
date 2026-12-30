@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 
-const KEEP = ["style", "angle", "offer", "utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term", "fbclid"];
+const KEEP = ["style", "offer"];
 
 export function FunnelLink({
   href,

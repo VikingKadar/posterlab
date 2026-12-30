@@ -1,4 +1,5 @@
 import { buildArteloCreateOrder, createArteloOrder } from "@/lib/artelo";
+import { applyVerifiedPayment } from "@/lib/payment-record";
 import { publicOrigin } from "@/lib/env";
 import { safeErrorMessage } from "@/lib/errors";
 import { expectedDeliveryWindow } from "@/lib/cutoff";
@@ -11,8 +12,11 @@ import { signedPrintUrl } from "@/lib/signed-url";
 import { readDataFile, writeDataFile } from "@/lib/storage";
 import { getStyle } from "@/lib/styles";
 import { upscaleApprovedPreview } from "@/lib/topaz";
-import { newEventId, sendMetaCapi, sendPostHog, type TrackingProperties } from "@/lib/tracking";
-import type { PreviewJob, ShippingAddress } from "@/lib/types";
+import { sendMetaCapi, sendPostHog, type TrackingProperties } from "@/lib/tracking";
+import { UUID_PATTERN } from "@/lib/tracking-events";
+import { resolveGrant } from "@/lib/privacy-store";
+import { purchaseEventId } from "@/server/meta-capi";
+import type { CheckoutRecord, PreviewJob, ShippingAddress } from "@/lib/types";
 
 export type FulfillmentResult =
   | { ok: true; job: PreviewJob; duplicate: boolean }
@@ -22,62 +26,51 @@ function trackingStatus(value: "sent" | "failed" | "skipped"): { status: "sent" 
   return value === "sent" ? { status: value, sentAt: new Date().toISOString() } : { status: value };
 }
 
-export async function sendOrderTracking(job: PreviewJob): Promise<void> {
+export async function sendOrderTracking(job: PreviewJob, persist: (job: PreviewJob) => Promise<void> = writeJob): Promise<void> {
   if (job.checkout?.mode !== "stripe") return;
   const selection = job.checkout.selection;
   const style = getStyle(job.styleId);
   const quote = quoteOrder(selection, style?.name);
-  const eventId = job.orderTracking?.purchaseEventId ?? job.checkout?.eventId ?? newEventId();
+  // Keep opaque historical UUIDs on retry. Do not copy checkout IDs or the preview access link.
+  const previous = job.orderTracking?.purchaseEventId;
+  const eventId = previous && UUID_PATTERN.test(previous) ? previous : purchaseEventId(job.checkout.sessionId);
   const origin = publicOrigin();
-  const visitor = job.visitorId || job.sessionId;
-  const tracking = job.checkout.tracking ?? {};
-
   const properties: TrackingProperties = {
-    value: quote.valueDollars,
-    currency: "USD",
-    order_id: posterlabOrderId(job.id),
-    style: job.styleId,
-    frame: selection.frame,
-    pack: selection.pack,
+    value: quote.valueDollars, currency: "USD", order_id: eventId,
+    ...(selection.digitalOnly ? { digital_only: true } : { frame: selection.frame, pack: selection.pack }),
     digital_bump: selection.digitalBump,
   };
-  const url = `${origin}/success?session_id=${encodeURIComponent(job.checkout.sessionId)}`;
-  const userData = {
-    email: job.shipping?.email,
-    visitorId: visitor,
-    ip: tracking.ip,
-    userAgent: tracking.userAgent,
-    fbp: tracking.fbp,
-    fbc: tracking.fbc,
+  const event = {
+    event: "order_completed" as const, eventId, properties,
+    url: new URL("/success", origin).href,
+    timestampMs: Date.parse(job.paidAt ?? ""),
   };
-
-  // Only re-send what is not yet confirmed sent, so a Meta retry never duplicates PostHog and vice versa.
-  const metaNeedsSend = job.orderTracking?.meta?.status !== "sent";
-  const posthogNeedsSend = job.orderTracking?.posthog?.status !== "sent";
-
-  // Exclude Stripe test orders and $0 orders from live Meta CAPI unless a Test Events code is set.
-  const isTestOrder = job.checkout.sessionId.startsWith("cs_test_");
-  const isZeroOrder = (job.checkout.amountCents ?? quote.amountCents) <= 0;
-  const skipMeta = (isTestOrder || isZeroOrder) && !process.env.META_CAPI_TEST_EVENT_CODE;
-
+  // Only consent recorded for this exact checkout can authorize a measurement.
+  // Never send the customer's contact information, a preview, session ID or IP.
+  const eligible = process.env.OPTIONAL_MEASUREMENT_ENABLED === "true" &&
+    job.checkout.sessionId.startsWith("cs_live_") && job.checkout.amountCents > 0 &&
+    Number.isFinite(event.timestampMs) && !job.cancelledAt && !job.refundRequestedAt &&
+    !job.needsReview && job.fulfillmentStatus !== "cancelled" &&
+    ["royal", "gallery", "scandinavian"].includes(job.styleId);
+  const ref = eligible ? job.checkout.privacyRef : undefined;
   let meta = job.orderTracking?.meta?.status ?? "skipped";
   let posthog = job.orderTracking?.posthog?.status ?? "skipped";
-
-  if (metaNeedsSend && !skipMeta) {
-    meta = await sendMetaCapi({ event: "order_completed", eventId, distinctId: visitor, properties, url, userData });
-  } else if (skipMeta) {
-    meta = "skipped";
+  if (meta !== "sent") {
+    const id = (await resolveGrant(ref))?.ads;
+    meta = id ? await sendMetaCapi({ ...event, distinctId: id, userData: { visitorId: id } }) : "skipped";
   }
-  if (posthogNeedsSend) {
-    posthog = await sendPostHog({ event: "order_completed", eventId, distinctId: visitor, properties, url, userData });
+  if (posthog !== "sent") {
+    // Check again after awaiting Meta. A withdrawal also wins between two sends.
+    const id = (await resolveGrant(ref))?.analytics;
+    posthog = id ? await sendPostHog({ ...event, distinctId: id }) : "skipped";
   }
 
   job.orderTracking = {
     purchaseEventId: eventId,
-    meta: trackingStatus(meta),
-    posthog: trackingStatus(posthog),
+    meta: job.orderTracking?.meta?.status === "sent" ? job.orderTracking.meta : trackingStatus(meta),
+    posthog: job.orderTracking?.posthog?.status === "sent" ? job.orderTracking.posthog : trackingStatus(posthog),
   };
-  await writeJob(job);
+  await persist(job);
 }
 
 /**
@@ -93,6 +86,9 @@ export async function fulfillPaidPreview(input: {
   shipping: ShippingAddress;
   paidAt?: string;
   checkoutMode: "stripe" | "mock";
+  paymentIntentId?: string;
+  eventId?: string;
+  tracking?: CheckoutRecord["tracking"];
   /** The verified paid selection from Stripe metadata (trusted, never the open tab). */
   selection?: OrderSelection;
   amountCents?: number;
@@ -107,57 +103,25 @@ export async function fulfillPaidPreview(input: {
     const style = getStyle(job.styleId);
     if (!style) return { ok: false, retry: false, error: "That style is no longer available." };
 
-    const paidSelection = input.selection ?? parseOrderSelection(job.checkout?.selection ?? {});
-    const paidAmountCents = input.amountCents ?? quoteOrder(paidSelection, style.name).amountCents;
+    const selection = input.selection ?? parseOrderSelection(job.checkout?.selection ?? {});
     const nowIso = new Date().toISOString();
     const sessionPaidAt = input.paidAt ?? nowIso;
-    const paidSessions = job.paidSessions ?? [];
-    const thisPaid = paidSessions.find((paid) => paid.sessionId === input.stripeSessionId);
-
-    // Case A: a second, DIFFERENT session was paid for an already-paid preview. Never drop it
-    // silently and never auto-print twice — store it and flag it for a human to refund or fulfil.
-    if (job.paidAt && !thisPaid) {
-      job.paidSessions = [
-        ...paidSessions,
-        { sessionId: input.stripeSessionId, selection: paidSelection, amountCents: paidAmountCents, paidAt: sessionPaidAt, needsReview: true },
-      ];
-      job.needsReview = true;
-      job.updatedAt = nowIso;
-      console.error(
-        `[fulfill] second paid session ${input.stripeSessionId} for already-paid preview ${input.previewId}; needs review (not auto-printed).`,
-      );
+    const action = applyVerifiedPayment(job, {
+      mode: input.checkoutMode, sessionId: input.stripeSessionId, selection, shipping: input.shipping,
+      amountCents: input.amountCents ?? quoteOrder(selection, style.name).amountCents, paidAt: sessionPaidAt,
+      paymentIntentId: input.paymentIntentId, eventId: input.eventId, tracking: input.tracking,
+    });
+    job.updatedAt = nowIso;
+    if (action === "stop") {
       await writeJob(job);
       return { ok: true, job, duplicate: true };
     }
-
-    // Case B: already fully ordered (duplicate webhook of the same session). Do not corrupt
-    // fulfillmentStatus; just make sure tracking is complete and status is ordered.
-    if (job.artelo) {
+    const paidSelection = job.checkout!.selection;
+    if (job.artelo || (paidSelection.digitalOnly && job.fulfillmentStatus === "ordered")) {
       await sendOrderTracking(job);
-      if (job.fulfillmentStatus !== "ordered") {
-        job.fulfillmentStatus = "ordered";
-        job.updatedAt = nowIso;
-        await writeJob(job);
-      }
       return { ok: true, job, duplicate: true };
     }
 
-    // Case C: first payment, or resuming an incomplete paid fulfilment.
-    const isFirstPayment = !job.paidAt;
-    if (isFirstPayment) {
-      job.paidAt = sessionPaidAt;
-      job.shipping = input.shipping;
-      job.paidSessions = [{ sessionId: input.stripeSessionId, selection: paidSelection, amountCents: paidAmountCents, paidAt: sessionPaidAt }];
-      job.checkout = {
-        mode: input.checkoutMode,
-        sessionId: input.stripeSessionId,
-        url: job.checkout?.url ?? "",
-        eventId: job.checkout?.eventId ?? "",
-        selection: paidSelection,
-        amountCents: paidAmountCents,
-        tracking: job.checkout?.tracking,
-      };
-    }
     job.fulfillmentStatus = "generating";
     job.fulfillmentError = undefined;
     job.updatedAt = nowIso;
@@ -173,7 +137,7 @@ export async function fulfillPaidPreview(input: {
     await sendOrderTracking(job);
     try {
       const emailResult = await sendOrderConfirmationEmail(job);
-      job.orderEmail = { ...emailResult, sentAt: new Date().toISOString() };
+      job.orderEmail = { ...emailResult, sentAt: emailResult.status === "sent" ? new Date().toISOString() : undefined };
       await writeJob(job);
     } catch (error) {
       console.error("[email] order confirmation failed", error instanceof Error ? error.message : "unknown");
@@ -188,6 +152,7 @@ export async function fulfillPaidPreview(input: {
         const pdf = await buildGiftRevealPdf({
           styleName: style.name,
           frame: paidSelection.frame,
+          digitalOnly: paidSelection.digitalOnly,
           previewBytes: originalBytes,
           variant: "sneak",
           deliveryWindowDates: process.env.GIFT_REVEAL_DELIVERY_WINDOW_DATES || undefined,
@@ -231,7 +196,7 @@ export async function fulfillPaidPreview(input: {
       const body = buildArteloCreateOrder({
         orderId,
         createdAt: job.paidAt ?? sessionPaidAt,
-        shipping: input.shipping,
+        shipping: job.shipping!,
         artworkUrl,
         isTestOrder: true,
         selection: paidSelection,

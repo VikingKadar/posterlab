@@ -1,11 +1,13 @@
 import { aiDailyBudgetUsd, aiPreviewCostUsd, unpurchasedDeleteAfter } from "@/lib/env";
 import { AppError, safeErrorMessage } from "@/lib/errors";
+import { flowsEnabled } from "@/lib/flows-mode";
 import { createId } from "@/lib/ids";
 import { convertHeicToJpeg } from "@/lib/heic";
 import { readJob, purgeExpiredCustomerFiles, withJobLock, writeJob } from "@/lib/jobs";
 import { toWatermarkedPreview } from "@/lib/images";
 import { screenUpload } from "@/lib/moderation";
 import { getImageProvider } from "@/lib/providers";
+import { addDedication, LOCAL_STUDY, localStudy, memorialCaption } from "@/lib/providers/local-study";
 import {
   consumePreviewAttempt,
   getRateLimitStore,
@@ -15,7 +17,7 @@ import {
   type RateLimitStore,
 } from "@/lib/rate-limit";
 import { getStyle } from "@/lib/styles";
-import { readDataFile, writeDataFile } from "@/lib/storage";
+import { deleteDataFile, readDataFile, writeDataFile } from "@/lib/storage";
 import { getRedis } from "@/lib/redis";
 import { verifyTurnstile } from "@/lib/turnstile";
 import { normalizePhoto } from "@/server/photo";
@@ -47,18 +49,29 @@ function originalExtension(mimeType: string): string {
 
 export async function startPreview(input: {
   sessionId: string;
-  visitorId?: string;
   ip: string;
   styleId: string;
+  memorialName?: string;
+  memorialYears?: string;
   turnstileToken?: string;
   files: IncomingPhoto[];
   store?: RateLimitStore;
   now?: Date;
 }): Promise<StartedPreview> {
   const style = getStyle(input.styleId);
-  if (!style) throw new AppError("Choose one of the three styles.");
+  if (!style) throw new AppError("Choose an available portrait style.");
+  const study = flowsEnabled();
+  // The three legacy IDs are also used by the local storefront. Never fall back to
+  // sending those uploads to external services if the test setup is unsafe.
+  if (process.env.POSTERLAB_FLOWS === "1" && !study) {
+    throw new AppError("Local previews are disabled in this environment.", 503);
+  }
+  if ((input.memorialName || input.memorialYears) && (!study || style.id !== "C5")) {
+    throw new AppError("Choose Name & Dates to add a dedication.");
+  }
+  const caption = memorialCaption(input.memorialName, input.memorialYears);
   if (input.files.length < 1) throw new AppError("Upload a photo to continue.");
-  if (input.files.length > 1) throw new AppError("Upload one photo of your pet.");
+  if (input.files.length > 1) throw new AppError("Upload one photo at a time.");
 
   await verifyTurnstile({ token: input.turnstileToken, ip: input.ip });
   await screenUpload();
@@ -69,7 +82,7 @@ export async function startPreview(input: {
   const decoded = convertedHeic ? await convertHeicToJpeg(source.bytes) : source.bytes;
   // Bake EXIF orientation and strip ALL metadata (EXIF, GPS, XMP) before anything is stored or sent.
   const normalized = await normalizePhoto(decoded);
-  const bytes = normalized.bytes;
+  const bytes = caption ? await addDedication(normalized.bytes, caption) : normalized.bytes;
   const mimeType: ImageMimeType = "image/jpeg";
 
   const store = input.store ?? getRateLimitStore();
@@ -110,9 +123,9 @@ export async function startPreview(input: {
       updatedAt: now.toISOString(),
       deleteAfter: unpurchasedDeleteAfter(now).toISOString(),
       sessionId: input.sessionId,
-      visitorId: input.visitorId?.slice(0, 80),
       clientIp: input.ip.slice(0, 64),
       styleId: style.id,
+      ...(study && { provider: "mock", model: LOCAL_STUDY } as const),
       status: "queued",
       uploads: [{ relativePath, mimeType, bytes: bytes.length }],
       previewNum,
@@ -142,6 +155,7 @@ export async function retryPreview(
 ): Promise<void> {
   const job = await readJob(id);
   if (!job) throw new AppError("Preview not found.", 404);
+  if (job.model === LOCAL_STUDY && !flowsEnabled()) throw new AppError("Preview not found.", 404);
   if (Date.parse(job.deleteAfter) <= Date.now()) throw new AppError("Preview expired.", 410);
   if (job.status === "ready") return;
   if (job.status === "queued") return;
@@ -182,6 +196,12 @@ export async function processPreview(id: string): Promise<void> {
     try {
       const style = getStyle(job.styleId);
       if (!style) throw new AppError("That style is no longer available.");
+      const study = job.model === LOCAL_STUDY;
+      const provider = getImageProvider();
+      // Never send a queued local photo to a live provider after a configuration change.
+      if ((study && (!flowsEnabled() || provider.name !== "mock")) || (!study && !style.prompt)) {
+        throw new AppError("This test preview is not available here.");
+      }
       const images = [];
       for (const file of job.uploads) {
         images.push({
@@ -189,8 +209,7 @@ export async function processPreview(id: string): Promise<void> {
           bytes: await readDataFile(file.relativePath),
         });
       }
-      const provider = getImageProvider();
-      const generated = await provider.generate({
+      const generated = study ? await localStudy(images[0]!.bytes, style.id) : await provider.generate({
         label: style.name,
         prompt: style.prompt,
         images,
@@ -199,7 +218,7 @@ export async function processPreview(id: string): Promise<void> {
       // Keep the unwatermarked generation privately for the post-purchase Topaz upscale.
       const originalPath = `originals/${job.id}.${originalExtension(generated.mimeType)}`;
       await writeDataFile(originalPath, generated.bytes);
-      const previewBytes = await toWatermarkedPreview(generated.bytes);
+      const previewBytes = await toWatermarkedPreview(generated.bytes, study && job.styleId === "C5");
       const relativePath = `previews/${job.id}.jpg`;
       await writeDataFile(relativePath, previewBytes);
       const fresh = await readJob(id);
@@ -224,6 +243,11 @@ export async function processPreview(id: string): Promise<void> {
       fresh.loadTimeMs = Math.max(0, completedAt.getTime() - Date.parse(fresh.createdAt));
       fresh.updatedAt = completedAt.toISOString();
       await writeJob(fresh);
+      if (study) {
+        // Keep only the private processed portrait and its watermarked proof.
+        // If deletion fails, retain the file reference so the regular purge can retry it.
+        for (const upload of fresh.uploads) await deleteDataFile(upload.relativePath).catch(() => undefined);
+      }
     } catch (error) {
       const fresh = await readJob(id);
       if (!fresh) return;

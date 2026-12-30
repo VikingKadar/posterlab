@@ -1,37 +1,34 @@
 import { NextResponse, type NextRequest } from "next/server";
-import {
-  FIRST_TOUCH_COOKIE,
-  LAST_TOUCH_COOKIE,
-  mergeTouches,
-  parseTouch,
-  serializeTouch,
-  touchFromSearch,
-} from "@/lib/attribution";
+import { studioEnabled } from "@/lib/studio-mode";
+import { allowAnalyticsScripts } from "@/lib/analytics-url";
+import { cookieValue, globalOptOut, honorGpc } from "@/lib/privacy-store";
 
-export function middleware(request: NextRequest) {
-  const response = NextResponse.next();
-  const incoming = touchFromSearch(request.nextUrl.search, request.nextUrl.pathname);
-  if (Object.keys(incoming).length === 0) return response;
-
-  const first = parseTouch(request.cookies.get(FIRST_TOUCH_COOKIE)?.value);
-  const last = parseTouch(request.cookies.get(LAST_TOUCH_COOKIE)?.value);
-  const merged = mergeTouches(first, last, incoming);
-  const secure = request.nextUrl.protocol === "https:";
-  const cookie = {
-    path: "/",
-    maxAge: 60 * 60 * 24 * 90,
-    sameSite: "lax" as const,
-    secure,
-  };
-  if (!request.cookies.get(FIRST_TOUCH_COOKIE) && Object.keys(merged.firstTouch).length > 0) {
-    response.cookies.set(FIRST_TOUCH_COOKIE, serializeTouch(merged.firstTouch), cookie);
+export async function middleware(request: NextRequest) {
+  if (studioEnabled()) {
+    // Keep campaign cookies and the regular storefront out of the studio.
+    const path = request.nextUrl.pathname;
+    if (path === "/studio" || path.startsWith("/studio/")) {
+      const local = NextResponse.next();
+      local.headers.set("X-Robots-Tag", "noindex, nofollow");
+      local.headers.set("Referrer-Policy", "no-referrer");
+      local.headers.set("Cache-Control", "private, no-store");
+      return local;
+    }
+    return NextResponse.redirect(new URL("/studio", request.url));
   }
-  if (Object.keys(merged.lastTouch).length > 0) {
-    response.cookies.set(LAST_TOUCH_COOKIE, serializeTouch(merged.lastTouch), cookie);
+  const response = NextResponse.next();
+  if (!allowAnalyticsScripts(request.url)) response.headers.set("Referrer-Policy", "no-referrer");
+  // Style and offer are functional URL parameters, never campaign cookies.
+  for (const name of ["pl_attr_first", "pl_attr_last", "pl_angle", "pl_style", "_fbp", "_fbc"]) {
+    if (request.cookies.has(name)) response.cookies.delete(name);
+  }
+  if (globalOptOut(request.headers)) {
+    await honorGpc(cookieValue(request.headers)).catch(() => undefined);
   }
   return response;
 }
 
 export const config = {
+  runtime: "nodejs",
   matcher: ["/((?!_next/static|_next/image|favicon.ico|images/|api/).*)"],
 };

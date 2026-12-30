@@ -12,6 +12,8 @@ import { faqEntries } from "@/lib/content";
 import { faqJsonLd, JsonLd, organizationJsonLd, productJsonLd } from "@/lib/seo";
 import { COMPANY, SUPPORT_EMAIL } from "@/lib/site-config";
 import { isStyleId, publicStyles } from "@/lib/styles";
+import { CollectionHome } from "@/components/storefront/home";
+import { flowsEnabled } from "@/lib/flows-mode";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
@@ -22,6 +24,7 @@ export default async function HomePage({
 }: {
   searchParams: Promise<{ style?: string | string[]; angle?: string | string[] }>;
 }) {
+  if (flowsEnabled()) return <CollectionHome/>;
   const params = await searchParams;
   const rawStyle = Array.isArray(params.style) ? params.style[0] : params.style;
   const heroStyle = isStyleId(rawStyle) ? rawStyle : "royal";

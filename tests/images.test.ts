@@ -4,6 +4,13 @@ import { toPrintMaster, toWatermarkedPreview } from "@/lib/images";
 import { PRODUCT } from "@/lib/product";
 
 describe("image files", () => {
+  it("keeps the portrait marked and the dedication legible in the local memorial preview", async () => {
+    const source = await sharp({create: { width: 600, height: 800, channels: 3, background: "#151515" }}).png().toBuffer();
+    const result = await toWatermarkedPreview(source, true);
+    const pixels = await sharp(result).greyscale().raw().toBuffer();
+    expect(pixels.subarray(600 * 60, 600 * 620).some(p => p > 90)).toBe(true);
+    expect(pixels.subarray(600 * 700).some(p => p > 90)).toBe(false);
+  });
   it("watermarks to <=800px and makes the exact 3675×4875 @ 300 DPI print master", async () => {
     const source = await sharp({
       create: { width: 1400, height: 1800, channels: 3, background: "#335577" },

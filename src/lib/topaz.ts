@@ -42,11 +42,13 @@ export async function upscaleApprovedPreview(
     now?: () => number;
     timeoutMs?: number;
     /** Called with the Topaz process id BEFORE polling, so a retry can persist it and never pay twice. */
+    resumeProcessId?: string;
     onSubmitted?: (processId: string) => Promise<void>;
   } = {},
 ): Promise<UpscaleResult> {
   const config = topazConfig();
   if (!config.apiKey) {
+    if (options.resumeProcessId) throw new AppError("Cannot resume Topaz without credentials.", 503);
     const bytes = await localUpscale(approvedPreview);
     return { bytes, provider: "local", model: "local-lanczos-mock" };
   }
@@ -56,33 +58,36 @@ export async function upscaleApprovedPreview(
   const now = options.now ?? Date.now;
   const timeoutMs = options.timeoutMs ?? config.timeoutMs;
 
-  const inputMime = detectImageMime(approvedPreview);
-  const isPng = inputMime === "image/png";
-  const form = new FormData();
-  form.append(
-    "image",
-    new Blob([new Uint8Array(approvedPreview)], { type: isPng ? "image/png" : "image/jpeg" }),
-    isPng ? "approved-preview.png" : "approved-preview.jpg",
-  );
-  form.append("model", config.model);
-  form.append("output_width", String(PRODUCT.printWidth));
-  form.append("output_height", String(PRODUCT.printHeight));
-  form.append("output_format", "jpeg");
-  form.append("crop_to_fill", "true");
+  let processId = options.resumeProcessId;
+  if (!processId) {
+    const inputMime = detectImageMime(approvedPreview);
+    const isPng = inputMime === "image/png";
+    const form = new FormData();
+    form.append(
+      "image",
+      new Blob([new Uint8Array(approvedPreview)], { type: isPng ? "image/png" : "image/jpeg" }),
+      isPng ? "approved-preview.png" : "approved-preview.jpg",
+    );
+    form.append("model", config.model);
+    form.append("output_width", String(PRODUCT.printWidth));
+    form.append("output_height", String(PRODUCT.printHeight));
+    form.append("output_format", "jpeg");
+    form.append("crop_to_fill", "true");
 
-  const submit = await fetchImpl(`${config.base}/enhance/async`, {
-    method: "POST",
-    headers: { "X-API-Key": config.apiKey },
-    body: form,
-    signal: AbortSignal.timeout(60_000),
-  });
-  if (!submit.ok) {
-    throw new AppError(`Topaz rejected the upscale request (${submit.status}).`, 502, "TOPAZ_SUBMIT_FAILED");
+    const submit = await fetchImpl(`${config.base}/enhance/async`, {
+      method: "POST",
+      headers: { "X-API-Key": config.apiKey },
+      body: form,
+      signal: AbortSignal.timeout(60_000),
+    });
+    if (!submit.ok) {
+      throw new AppError(`Topaz rejected the upscale request (${submit.status}).`, 502, "TOPAZ_SUBMIT_FAILED");
+    }
+    const submitted = (await submit.json()) as { process_id?: string };
+    processId = submitted.process_id;
+    if (!processId) throw new AppError("Topaz did not return a process id.", 502, "TOPAZ_SUBMIT_FAILED");
+    if (options.onSubmitted) await options.onSubmitted(processId);
   }
-  const submitted = (await submit.json()) as { process_id?: string };
-  const processId = submitted.process_id;
-  if (!processId) throw new AppError("Topaz did not return a process id.", 502, "TOPAZ_SUBMIT_FAILED");
-  if (options.onSubmitted) await options.onSubmitted(processId);
 
   const deadline = now() + timeoutMs;
   for (;;) {

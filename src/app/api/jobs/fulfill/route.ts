@@ -1,6 +1,7 @@
 import { Client, Receiver } from "@upstash/qstash";
 import { Redis } from "@upstash/redis";
 import { NextResponse } from "next/server";
+import { readJob, isPrimaryPayment } from "@/lib/jobs";
 import { publicOrigin } from "@/lib/env";
 import { createFulfillmentRunners } from "@/server/fulfillment-runners";
 import { runFulfillment } from "@/server/fulfillment-steps";
@@ -30,34 +31,41 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
   }
 
-  const payload = JSON.parse(body) as { checkoutSessionId: string; phase?: "prepare" | "artelo" };
-  const phase = payload.phase ?? "prepare";
+  let payload: { checkoutSessionId?: string; phase?: string };
+  try { payload = JSON.parse(body); }
+  catch { return NextResponse.json({ error: "Invalid payload" }, { status: 400 }); }
+  const id = payload?.checkoutSessionId;
+  const phase = payload?.phase === undefined ? "prepare" : payload.phase;
+  if (!id || typeof id !== "string" || id.length > 200 || (phase !== "prepare" && phase !== "artelo")) {
+    return NextResponse.json({ error: "Invalid fulfillment job" }, { status: 400 });
+  }
 
   try {
     const redis = Redis.fromEnv() as unknown as RedisLike;
-    await runFulfillment(redis, payload.checkoutSessionId, runners, { phase });
+    const order = await runFulfillment(redis, id, runners, { phase });
 
-    // After the prepare phase, schedule the Artelo step after the cancellation window.
-    if (phase === "prepare") {
-      const windowSeconds = Number(process.env.ARTELO_CANCEL_WINDOW_SECONDS ?? 3600);
-      if (windowSeconds > 0) {
+    if (phase === "prepare" && !order.cancelledAt && !order.steps.artelo) {
+      const job = await readJob(order.previewId);
+      if (!job) throw new Error("JOB_NOT_FOUND");
+      if (job.refundRequestedAt) throw new Error("REFUND_RECONCILIATION_REQUIRED");
+      if (isPrimaryPayment(job, id) && !job.checkout!.selection.digitalOnly &&
+          !job.cancelledAt && job.fulfillmentStatus !== "cancelled" && !job.artelo) {
+        const deadline = Date.parse(job.paidAt!) + 3_600_000;
+        if (!Number.isFinite(deadline)) throw new Error("INVALID_PAID_AT");
         const qstash = new Client({ token: process.env.QSTASH_TOKEN! });
         await qstash.publishJSON({
           url: `${publicOrigin()}/api/jobs/fulfill`,
-          body: { checkoutSessionId: payload.checkoutSessionId, phase: "artelo" },
-          deduplicationId: `artelo-${payload.checkoutSessionId}`,
-          delay: windowSeconds,
+          body: { checkoutSessionId: id, phase: "artelo" },
+          deduplicationId: `artelo-${id}`,
+          delay: Math.max(1, Math.ceil((deadline - Date.now()) / 1000)),
           retries: 5,
           failureCallback: `${publicOrigin()}/api/jobs/alert`,
         });
-      } else {
-        // Tests and local runs can disable the window to run Artelo immediately.
-        await runFulfillment(redis, payload.checkoutSessionId, runners, { phase: "artelo" });
       }
     }
     return NextResponse.json({ ok: true });
   } catch (e) {
-    console.error("[fulfill]", payload.checkoutSessionId, e instanceof Error ? e.message : e);
+    console.error("[fulfill]", e instanceof Error ? e.message : e);
     return NextResponse.json({ error: "retry" }, { status: 500 });
   }
 }
