@@ -58,13 +58,14 @@ afterEach(() => {
   vi.restoreAllMocks(); vi.unstubAllEnvs(); vi.unstubAllGlobals();
 });
 
-function pay(id: string, amount = 9900, time = paidAt, status = "paid", eventType = "checkout.session.completed", currency = "usd") {
+function pay(id: string, amount = 9900, time = paidAt, status = "paid", eventType = "checkout.session.completed", currency = "usd", extra: Record<string,unknown> = {}) {
   const payload = JSON.stringify({id:"evt_"+time+"_"+id, type:eventType, created:time, livemode:false, data:{object:{
     id, payment_intent: "pi_"+id, amount_total:amount, currency, payment_status:status, livemode:false,
     metadata:{preview_id:previewId,frame:id===a?"oak":"black",pack:amount>=14900?"two_pack":"single",
       digital_only:String(amount===2900),digital_bump:String(amount===11400||amount===16400),event_id:"event_"+id},
     customer_details:{name:id,email:"qa@example.com"},collected_information:{shipping_details:{
       name:id,address:{line1:"100 Main St",city:"Miami",state:"FL",postal_code:"33101",country:"US"}}},
+    ...extra,
   }}});
   const signature = stripe.webhooks.generateTestHeaderString({payload,secret:"fixture"});
   return webhook(new Request("http://localhost/api/stripe/webhook",{method:"POST",body:payload,headers:{"stripe-signature":signature}}));
@@ -212,12 +213,79 @@ describe("signed Stripe delivery through the queue routes with local test double
     expect(io.print).not.toHaveBeenCalled();
     expect(io.publish).toHaveBeenCalledTimes(1);
   });
-  it("waits for async payment and rejects inconsistent prices",async()=>{
+  it("waits for async payment and quarantines inconsistent prices even on a conflicting retry",async()=>{
     expect((await pay(a,9900,paidAt,"unpaid")).status).toBe(200);
     expect((await pay(a,9800)).status).toBe(400);
     expect(io.publish).not.toHaveBeenCalled();
-    await pay(a,9900,paidAt+15,"paid","checkout.session.async_payment_succeeded");
+    expect((await pay(a,9900,paidAt+15,"paid","checkout.session.async_payment_succeeded")).status).toBe(400);
+    expect(await redis.smembers("payment-holds")).toEqual([a]);
+    expect(await redis.get("payment-hold:"+a)).toMatchObject({amountCents:9800,reason:"PRICE"});
+    expect(io.publish).not.toHaveBeenCalled();
+    expect((await pay(b,9900,paidAt+15,"paid","checkout.session.async_payment_succeeded")).status).toBe(400);
+    expect(await redis.get("payment-hold:"+b)).toMatchObject({amountCents:9900,reason:"RECEIPT_CONFLICT"});
+    await expect(createCheckoutForPreview({previewId,origin:"http://localhost"})).rejects.toThrow(/review/);
+    expect(io.publish).not.toHaveBeenCalled();
+  });
+  it("accepts a delayed success after a pending session with no price conflict",async()=>{
+    expect((await pay(a,9900,paidAt,"unpaid")).status).toBe(200);
+    expect(io.publish).not.toHaveBeenCalled();
+    expect((await pay(a,9900,paidAt+15,"paid","checkout.session.async_payment_succeeded")).status).toBe(200);
     expect(io.publish).toHaveBeenCalledOnce();
+  });
+  it("holds an already prepared order when a later webhook contradicts its receipt",async()=>{
+    await pay(a);
+    await work("prepare");
+    expect((await pay(a,9800)).status).toBe(400);
+    expect(await getJob()).toMatchObject({paymentHold:true,needsReview:true,checkout:{amountCents:9900}});
+    await work("artelo");
+    expect(io.print).not.toHaveBeenCalled();
+  });
+  it.each([
+    [11400,912,0,12312], [9900,792,795,11487], [16400,1312,795,18507], [2900,232,0,3132],
+  ])("separates %i cents of merchandise from tax and shipping through replay and print", async (subtotal, tax, shipping, total) => {
+    const extra = {amount_subtotal:subtotal, amount_total:total,
+      total_details:{amount_tax:tax,amount_shipping:shipping,amount_discount:0}};
+    for (let n=0;n<2;n++) {
+      expect((await pay(a,subtotal,paidAt+n,"paid","checkout.session.completed","usd",extra)).status).toBe(200);
+      expect((await work("prepare")).status).toBe(200);
+      if(subtotal!==2900) expect((await work("artelo")).status).toBe(200);
+    }
+    const job=await getJob();
+    expect(job.paidSessions).toHaveLength(1);
+    expect(job.paidSessions![0]).toMatchObject({amountCents:total,amounts:{subtotalCents:subtotal,taxCents:tax,shippingCents:shipping}});
+    expect(io.confirm).toHaveBeenCalledOnce();
+    expect(io.print).toHaveBeenCalledTimes(subtotal===2900 ? 0 : 1);
+    if(subtotal!==2900) expect(io.print.mock.calls[0][0].total).toBe(subtotal/100);
+  });
+  it.each([true,false])("keeps the original server quote after a price change (active checkout: %s)",async(active)=>{
+    const job=await getJob();
+    const old = {sessionId:a,amountCents:9400,selection:{frame:"oak",pack:"single",digitalBump:false} as const};
+    if(active) job.checkout={...job.checkout!,...old};
+    else job.previousQuotes=[old];
+    await writeJob(job);
+    const extra = {amount_subtotal:9400,metadata:{preview_id:previewId,frame:"oak",pack:"single",digital_bump:"false",order_total_cents:"9400"}};
+    await pay(a,9400,paidAt,"paid","checkout.session.completed","usd",extra);
+    await work("prepare");await work("artelo");
+    expect(io.print).toHaveBeenCalledOnce();
+    expect(io.print.mock.calls[0][0]).toMatchObject({total:94,items:[{unitPrice:94,quantity:1}]});
+    expect((await getJob()).checkout?.amountCents).toBe(9400);
+  });
+  it.each([
+    {amount_subtotal:9900,amount_total:9901},
+    {amount_subtotal:9800,amount_total:9900,total_details:{amount_tax:100,amount_shipping:0,amount_discount:0}},
+    {amount_total:10000,total_details:{amount_tax:100,amount_shipping:0,amount_discount:0}},
+    {amount_subtotal:9900,total_details:{amount_tax:100,amount_shipping:-100,amount_discount:0}},
+    {amount_subtotal:9900,total_details:{amount_tax:0,amount_shipping:0,amount_discount:1}},
+    {amount_total:null}, {amount_total:9900.1}, {metadata:{}}, {collected_information:{}},
+    {client_reference_id:"unknown"}, {metadata:{preview_id:"ff".repeat(16)}},
+    {metadata:{preview_id:previewId,frame:"oak",pack:"single",digital_bump:"false",order_total_cents:"9901"}},
+  ])("preserves a minimal review record, never a printable order, for %j",async(extra)=>{
+    for(let i=0;i<2;i++) expect((await pay(a,9900,paidAt+i,"paid","checkout.session.completed","usd",extra)).status).toBe(400);
+    expect(await redis.smembers("payment-holds")).toEqual([a]);
+    expect(JSON.stringify(await redis.get("payment-hold:"+a))).not.toMatch(/Main St|qa@example|shipping_details/);
+    expect(await ledger(a)).toBeNull();
+    expect((await getJob()).paidAt).toBeUndefined();
+    expect(io.publish).not.toHaveBeenCalled();
   });
   it("stops a late duplicate after the original payment is cancelled",async()=>{
     await pay(a);

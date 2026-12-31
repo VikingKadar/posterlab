@@ -5,7 +5,7 @@ import { sendOrderTracking } from "@/lib/fulfillment";
 import { buildGiftRevealPdf } from "@/lib/gift-reveal";
 import { posterlabOrderId } from "@/lib/ids";
 import { isPrimaryPayment, readJob, withJobLock, writeJob } from "@/lib/jobs";
-import { PRODUCT, quoteOrder } from "@/lib/product";
+import { PRODUCT, quoteOrder, selectionEquals } from "@/lib/product";
 import { signedPrintUrl } from "@/lib/signed-url";
 import { readDataFile, writeDataFile } from "@/lib/storage";
 import { getStyle } from "@/lib/styles";
@@ -41,7 +41,17 @@ export function createFulfillmentRunners(deps: FulfillmentRunnerDeps = {}): Reco
     if (order.cancelledAt || job.cancelledAt || job.fulfillmentStatus === "cancelled" ||
         !isPrimaryPayment(job, order.checkoutSessionId)) return null;
     if (job.refundRequestedAt) throw new Error("REFUND_RECONCILIATION_REQUIRED");
-    if (job.checkout!.amountCents !== quoteOrder(job.checkout!.selection).amountCents) throw new Error("ORDER_PRICE_MISMATCH");
+    const checkout = job.checkout!;
+    const receipt = job.paidSessions?.find(p => p.sessionId === order.checkoutSessionId);
+    const amounts = checkout.amounts;
+    if ((receipt && (receipt.amountCents !== checkout.amountCents || !selectionEquals(receipt.selection, checkout.selection))) ||
+        (amounts ? !receipt?.amounts || amounts.subtotalCents !== receipt.amounts.subtotalCents ||
+          amounts.taxCents !== receipt.amounts.taxCents || amounts.shippingCents !== receipt.amounts.shippingCents ||
+          amounts.physicalCents !== receipt.amounts.physicalCents ||
+          amounts.subtotalCents + amounts.shippingCents + amounts.taxCents !== checkout.amountCents
+          : checkout.amountCents !== quoteOrder(checkout.selection).amountCents)) {
+      throw new Error("ORDER_PRICE_MISMATCH");
+    }
     if (order.checkoutSessionId.startsWith("cs_live_")) {
       if (!process.env.STRIPE_SECRET_KEY?.startsWith("sk_live_") || process.env.ALLOW_LIVE_STRIPE !== "true") {
         throw new Error("LIVE_ORDER_DISABLED");
@@ -122,6 +132,7 @@ export function createFulfillmentRunners(deps: FulfillmentRunnerDeps = {}): Reco
         const paidMs = Date.parse(job.paidAt!);
         if (!Number.isFinite(paidMs) || Date.now() < paidMs + 3_600_000) throw new Error("CANCELLATION_WINDOW_OPEN");
         const quote = quoteOrder(selection, style?.name);
+        const amounts = job.checkout!.amounts;
         const artworkUrl = signedPrintUrl(job.id);
         const createdAt = job.paidAt ?? new Date().toISOString();
 
@@ -144,8 +155,8 @@ export function createFulfillmentRunners(deps: FulfillmentRunnerDeps = {}): Reco
             createdAt,
             frame: selection.frame === "oak" ? "oak" : "black",
             quantity: quote.frameCount as 1 | 2,
-            totalUsd: quote.valueDollars,
-            unitPriceUsd: quote.arteloUnitPriceDollars,
+            totalUsd: amounts ? amounts.subtotalCents / 100 : quote.valueDollars,
+            unitPriceUsd: amounts ? amounts.physicalCents / (100 * quote.frameCount) : quote.arteloUnitPriceDollars,
             artworkUrl,
             address,
             isTestOrder,
@@ -154,7 +165,7 @@ export function createFulfillmentRunners(deps: FulfillmentRunnerDeps = {}): Reco
           const created = await new ArteloClient(process.env.ARTELO_API_KEY).createOnce(body);
           record = { mode: "api", id: created.id, status: created.status, isTestOrder, orderId: created.orderId ?? order.orderId };
         } else {
-          const body = buildArteloCreateOrder({ orderId: order.orderId, createdAt, shipping: job.shipping!, artworkUrl, isTestOrder: true, selection, styleName: style?.name });
+          const body = buildArteloCreateOrder({ orderId: order.orderId, createdAt, shipping: job.shipping!, artworkUrl, isTestOrder: true, selection, amounts, styleName: style?.name });
           record = await mockArtelo(body);
         }
         job.artelo = record;

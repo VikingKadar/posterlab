@@ -86,7 +86,7 @@ export function paidSessionFor(job: PreviewJob, sessionId: string): PaidSession 
 
 /** A second payment is evidence for support, never authority over the first order. */
 export function isPrimaryPayment(job: PreviewJob, sessionId: string): boolean {
-  return Boolean(sessionId && job.paidAt && job.checkout?.sessionId === sessionId && !paidSessionFor(job, sessionId)?.needsReview);
+  return Boolean(sessionId && job.paidAt && !job.paymentHold && job.checkout?.sessionId === sessionId && !paidSessionFor(job, sessionId)?.needsReview);
 }
 
 /** A missing delivery signal never starts the paid retention clock. */

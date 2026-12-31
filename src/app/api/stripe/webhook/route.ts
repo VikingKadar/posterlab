@@ -4,8 +4,8 @@ import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { publicOrigin } from "@/lib/env";
 import { posterlabOrderId } from "@/lib/ids";
-import { parseOrderSelection, quoteOrder } from "@/lib/product";
-import { shippingFromStripeFields } from "@/lib/shipping";
+import { assessPaidCheckout } from "@/lib/paid-checkout";
+import { holdPayment } from "@/lib/payment-hold";
 import { constructStripeEvent, onCheckoutCompleted, persistPaidSessionForDurableQueue } from "@/lib/stripe-checkout";
 import { recordPaidOrder } from "@/server/fulfillment-steps";
 import { assertLiveReady } from "@/server/env-guard";
@@ -52,57 +52,23 @@ export async function POST(request: Request) {
     return NextResponse.json({ received: true });
   }
 
-  const meta = session.metadata ?? {};
-  const previewId = meta.preview_id ?? meta.previewId;
-  if (!previewId) return NextResponse.json({ error: "Checkout is missing a preview." }, { status: 400 });
-
-  let selection;
-  try {
-    if (!meta.frame || !meta.pack || meta.digital_bump == null) throw new Error("Missing paid selection");
-    selection = parseOrderSelection({
-      frame: meta.frame,
-      pack: meta.pack,
-      digital_bump: meta.digital_bump,
-      digital_only: meta.digital_only,
-    });
-  } catch {
-    return NextResponse.json({ error: "Checkout metadata has an invalid product selection." }, { status: 400 });
-  }
-  const amountCents = quoteOrder(selection).amountCents;
-  if (session.amount_total !== amountCents || (session.currency ?? "").toLowerCase() !== "usd") {
-    return NextResponse.json({ error: "Checkout amount does not match the locked Posterlab price." }, { status: 400 });
-  }
-
-  const shippingDetails = session.collected_information?.shipping_details;
-  let shipping;
-  try {
-    shipping = shippingFromStripeFields({
-      name: shippingDetails?.name || session.customer_details?.name,
-      email: session.customer_details?.email,
-      phone: session.customer_details?.phone,
-      address: shippingDetails?.address,
-    });
-  } catch (error) {
-    return NextResponse.json({ error: error instanceof Error ? error.message : "Shipping address was incomplete." }, { status: 400 });
-  }
-
   const useDurableQueue = durableQueueConfigured();
   if ((live || process.env.NODE_ENV === "production") && !useDurableQueue) {
     return NextResponse.json({ error: "QSTASH_NOT_CONFIGURED" }, { status: 503 });
   }
 
   if (useDurableQueue) {
+    const checked = await assessPaidCheckout(session);
+    if (!checked.ok) return NextResponse.json({ error: checked.error }, { status: 400 });
+    const { previewId } = checked;
     const persisted = await persistPaidSessionForDurableQueue({
-      previewId,
-      sessionId: session.id,
-      shipping,
-      selection,
-      amountCents,
+      ...checked, sessionId: session.id,
       paidAt: new Date(event.created * 1000).toISOString(),
-      paymentIntentId: typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id,
-      eventId: meta.event_id,
     });
-    if (!persisted.ok) return NextResponse.json({ error: persisted.error }, { status: 500 });
+    if (!persisted.ok) {
+      await holdPayment(session, "ORDER_UNAVAILABLE");
+      return NextResponse.json({ error: "PAYMENT_UNDER_REVIEW" }, { status: 400 });
+    }
     if (!persisted.enqueue) return NextResponse.json({ received: true }); // second paid or duplicate: no print job
 
     const redis = Redis.fromEnv() as unknown as RedisLike;
@@ -126,8 +92,10 @@ export async function POST(request: Request) {
 
   // Local dev/test without QStash: fulfil synchronously.
   const result = await onCheckoutCompleted(session);
-  if (!result.ok && result.retry) {
-    return NextResponse.json({ error: result.error }, { status: 500 });
+  if (!result.ok) {
+    if (result.retry) return NextResponse.json({ error: "PAYMENT_RETRY" }, { status: 500 });
+    if (result.error !== "PAYMENT_UNDER_REVIEW") await holdPayment(session, "ORDER_UNAVAILABLE");
+    return NextResponse.json({ error: "PAYMENT_UNDER_REVIEW" }, { status: 400 });
   }
   return NextResponse.json({ received: true });
 }

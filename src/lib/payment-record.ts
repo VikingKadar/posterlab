@@ -11,7 +11,7 @@ type VerifiedPayment = PaidSession & {
 /** Only call under the preview lock. The first receipt owns the order even after a refund. */
 export function applyVerifiedPayment(job: PreviewJob, payment: VerifiedPayment): "first" | "resume" | "stop" {
   const { sessionId, selection, amountCents, paidAt, paymentIntentId } = payment;
-  const receipt: PaidSession = { sessionId, selection, amountCents, paidAt, paymentIntentId };
+  const receipt: PaidSession = { sessionId, selection, amountCents, amounts: payment.amounts, paidAt, paymentIntentId };
   if (job.paidAt) {
     const receipts = job.paidSessions ?? [];
     const existing = receipts.find((item) => item.sessionId === sessionId);
@@ -23,7 +23,7 @@ export function applyVerifiedPayment(job: PreviewJob, payment: VerifiedPayment):
     }
     if (!existing && job.checkout) {
       job.paidSessions = [...receipts, { sessionId, paidAt: job.paidAt, amountCents: job.checkout.amountCents,
-        selection: job.checkout.selection, paymentIntentId: job.paymentIntentId }];
+        selection: job.checkout.selection, amounts: job.checkout.amounts, paymentIntentId: job.paymentIntentId }];
     }
     return job.cancelledAt || job.refundRequestedAt || job.fulfillmentStatus === "cancelled" ? "stop" : "resume";
   }
@@ -35,7 +35,7 @@ export function applyVerifiedPayment(job: PreviewJob, payment: VerifiedPayment):
   job.shipping = payment.shipping;
   job.paidSessions = [receipt];
   job.checkout = {
-    mode: payment.mode, sessionId, selection, amountCents,
+    mode: payment.mode, sessionId, selection, amountCents, amounts: payment.amounts,
     url: own?.url ?? "",
     eventId: own?.eventId || payment.eventId || "",
     privacyRef: own?.privacyRef,

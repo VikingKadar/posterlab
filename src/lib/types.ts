@@ -47,13 +47,22 @@ export type CheckoutTrackingContext = {
   fbc?: string;
 };
 
+export type OrderAmounts = {
+  subtotalCents: number;
+  physicalCents: number;
+  taxCents: number;
+  shippingCents: number;
+};
+
 export type CheckoutRecord = {
   mode: "stripe" | "mock";
   sessionId: string;
   url: string;
   eventId: string;
   selection: OrderSelection;
+  /** Amount due before payment, then actual gross received. */
   amountCents: number;
+  amounts?: OrderAmounts;
   /** Reference to a revocable grant. Never from browser JSON or Stripe metadata. */
   privacyRef?: string;
   /** Legacy records only, never used to measure orders. */
@@ -65,6 +74,7 @@ export type PaidSession = {
   paymentIntentId?: string | null;
   selection: OrderSelection;
   amountCents: number;
+  amounts?: OrderAmounts;
   paidAt: string;
   /** True when a second, different session was paid for an already-paid preview. */
   needsReview?: boolean;
@@ -96,6 +106,10 @@ export type PreviewJob = {
   print?: StoredFile;
   printMeta?: PrintMeta;
   checkout?: CheckoutRecord;
+  /** Server quotes only. Do not retain older links, addresses or consent. */
+  previousQuotes?: Pick<CheckoutRecord, "sessionId" | "selection" | "amountCents" | "amounts">[];
+  /** A verified charge for this preview needs reconciliation before further work. */
+  paymentHold?: boolean;
   paidAt?: string;
   deliveredAt?: string;
   shipping?: ShippingAddress;

@@ -30,14 +30,12 @@ function trackingStatus(value: "sent" | "failed" | "skipped"): { status: "sent" 
 export async function sendOrderTracking(job: PreviewJob, persist: (job: PreviewJob) => Promise<void> = writeJob): Promise<void> {
   if (job.checkout?.mode !== "stripe") return;
   const selection = job.checkout.selection;
-  const style = getStyle(job.styleId);
-  const quote = quoteOrder(selection, style?.name);
   // Keep opaque historical UUIDs on retry. Do not copy checkout IDs or the preview access link.
   const previous = job.orderTracking?.purchaseEventId;
   const eventId = previous && UUID_PATTERN.test(previous) ? previous : purchaseEventId(job.checkout.sessionId);
   const origin = publicOrigin();
   const properties: TrackingProperties = {
-    value: quote.valueDollars, currency: "USD", order_id: eventId,
+    value: (job.checkout.amounts?.subtotalCents ?? job.checkout.amountCents) / 100, currency: "USD", order_id: eventId,
     ...(selection.digitalOnly ? { digital_only: true } : { frame: selection.frame, pack: selection.pack }),
     digital_bump: selection.digitalBump,
   };
@@ -95,10 +93,12 @@ export async function fulfillPaidPreview(input: {
   /** The verified paid selection from Stripe metadata (trusted, never the open tab). */
   selection?: OrderSelection;
   amountCents?: number;
+  amounts?: CheckoutRecord["amounts"];
 }): Promise<FulfillmentResult> {
   return withJobLock(input.previewId, async () => {
     const job = await readJob(input.previewId);
     if (!job) return { ok: false, retry: false, error: "Unknown preview." };
+    if (job.paymentHold) return { ok: false, retry: false, error: "ORDER_HELD" };
     // A second tab may have replaced the draft while this request waited for the lock.
     if (input.checkoutMode === "mock" && input.mockCheckoutVersion !== undefined) {
       assertMockCheckoutVersion(job.checkout, input.mockCheckoutVersion, input.stripeSessionId);
@@ -115,7 +115,7 @@ export async function fulfillPaidPreview(input: {
     const sessionPaidAt = input.paidAt ?? nowIso;
     const action = applyVerifiedPayment(job, {
       mode: input.checkoutMode, sessionId: input.stripeSessionId, selection, shipping: input.shipping,
-      amountCents: input.amountCents ?? quoteOrder(selection, style.name).amountCents, paidAt: sessionPaidAt,
+      amountCents: input.amountCents ?? quoteOrder(selection, style.name).amountCents, amounts: input.amounts, paidAt: sessionPaidAt,
       paymentIntentId: input.paymentIntentId, eventId: input.eventId, tracking: input.tracking,
     });
     job.updatedAt = nowIso;
@@ -207,6 +207,7 @@ export async function fulfillPaidPreview(input: {
         artworkUrl,
         isTestOrder: true,
         selection: paidSelection,
+        amounts: job.checkout!.amounts,
         styleName: style.name,
       });
       const artelo = await createArteloOrder(body);

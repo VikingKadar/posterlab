@@ -5,10 +5,11 @@ import { createId } from "@/lib/ids";
 import { fulfillPaidPreview, type FulfillmentResult } from "@/lib/fulfillment";
 import { readJob, withJobLock, writeJob } from "@/lib/jobs";
 import { parseOrderSelection, quoteOrder, selectionEquals, type OrderSelection } from "@/lib/product";
-import { shippingFromStripeFields } from "@/lib/shipping";
+import { assessPaidCheckout } from "@/lib/paid-checkout";
+import { hasPaymentHold } from "@/lib/payment-hold";
 import { getStyle } from "@/lib/styles";
 import { newEventId } from "@/lib/tracking";
-import type { ShippingAddress } from "@/lib/types";
+import type { OrderAmounts, ShippingAddress } from "@/lib/types";
 import { assertLiveReady } from "@/server/env-guard";
 
 export type CheckoutTrackingContext = {
@@ -82,6 +83,9 @@ export async function createCheckoutForPreview(input: {
   if (!initial) throw new AppError("Preview not found.", 404);
   if (initial.status !== "ready") throw new AppError("The preview is not ready to order.", 409);
   if (initial.paidAt) throw new AppError("This preview is already paid.", 409);
+  if (initial.paymentHold || (initial.checkout?.mode === "stripe" && await hasPaymentHold(initial.checkout.sessionId))) {
+    throw new AppError("Payment under review. Please do not pay again.", 409);
+  }
 
   if (Date.parse(initial.deleteAfter) <= Date.now()) throw new AppError("Preview expired.", 410);
   const selection = parseOrderSelection(input.selection ?? initial.checkout?.selection ?? {});
@@ -178,7 +182,7 @@ export async function createCheckoutForPreview(input: {
   return withJobLock(input.previewId, async () => {
     const fresh = await readJob(input.previewId);
     if (!fresh) throw new AppError("Preview not found.", 404);
-    if (fresh.paidAt) {
+    if (fresh.paidAt || fresh.paymentHold) {
       // Another tab completed payment while we were creating this session: revoke it.
       if (mode === "stripe") {
         try {
@@ -187,9 +191,16 @@ export async function createCheckoutForPreview(input: {
           // already paid or expired — the webhook owns this order now
         }
       }
-      throw new AppError("This preview is already paid.", 409);
+      throw new AppError(fresh.paymentHold ? "Payment under review. Please do not pay again." : "This preview is already paid.", 409);
     }
 
+    if (fresh.checkout?.mode === "stripe") {
+      const old = fresh.checkout;
+      if (await hasPaymentHold(old.sessionId)) throw new AppError("Payment under review. Please do not pay again.", 409);
+      fresh.previousQuotes = [...(fresh.previousQuotes ?? []), {
+        sessionId: old.sessionId, selection: old.selection, amountCents: old.amountCents, amounts: old.amounts,
+      }].slice(-20);
+    }
     fresh.checkout = {
       mode,
       sessionId,
@@ -197,6 +208,11 @@ export async function createCheckoutForPreview(input: {
       eventId,
       selection,
       amountCents: quote.amountCents,
+      amounts: {
+        subtotalCents: quote.amountCents,
+        physicalCents: Math.round(quote.arteloUnitPriceDollars * 100 * quote.frameCount),
+        taxCents: 0, shippingCents: 0,
+      },
       privacyRef: mode === "stripe" && sessionId.startsWith("cs_live_") ? input.privacyRef : undefined,
     };
     delete fresh.attribution;
@@ -242,63 +258,13 @@ export async function onCheckoutCompleted(session: Stripe.Checkout.Session): Pro
     }
   }
 
-  const meta = session.metadata ?? {};
-  const previewId = meta.preview_id ?? meta.previewId;
-  if (!previewId) return { ok: false, retry: false, error: "Checkout is missing a preview." };
-  const job = await readJob(previewId);
-  if (!job) return { ok: false, retry: false, error: "Unknown preview." };
-  // Every paid session is persisted, even when the customer paid an older tab after
-  // opening a newer checkout. The mismatch is logged, never silently dropped.
-  if (!job.checkout) {
-    return { ok: false, retry: false, error: "This preview has no checkout record." };
-  }
-  if (job.checkout.sessionId !== session.id) {
-    console.error("[checkout] Recording a payment from an older checkout.");
-  }
-  let selection;
-  try {
-    const own = job.checkout.sessionId === session.id ? job.checkout.selection : undefined;
-    if (!own && (!meta.frame || !meta.pack || meta.digital_bump == null)) throw new Error("Missing paid selection");
-    selection = parseOrderSelection({
-      frame: meta.frame ?? own?.frame,
-      pack: meta.pack ?? own?.pack,
-      digital_bump: meta.digital_bump ?? String(Boolean(own?.digitalBump)),
-      digital_only: meta.digital_only ?? String(Boolean(own?.digitalOnly)),
-    });
-  } catch {
-    return { ok: false, retry: false, error: "Checkout metadata has an invalid product selection." };
-  }
-  const quote = quoteOrder(selection, getStyle(job.styleId)?.name);
-  if (session.amount_total !== quote.amountCents || (session.currency ?? "").toLowerCase() !== "usd") {
-    return { ok: false, retry: false, error: "Checkout amount does not match the locked Posterlab price." };
-  }
-  // Do NOT reject against the saved open-checkout selection: the customer may have paid an
-  // older tab before opening a newer one. Trust the verified Stripe session's own metadata.
-
-  const shippingDetails = session.collected_information?.shipping_details;
-  let shipping;
-  try {
-    shipping = shippingFromStripeFields({
-      name: shippingDetails?.name || session.customer_details?.name,
-      email: session.customer_details?.email,
-      phone: session.customer_details?.phone,
-      address: shippingDetails?.address,
-    });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Shipping address was incomplete.";
-    return { ok: false, retry: false, error: message };
-  }
-
+  const checked = await assessPaidCheckout(session);
+  if (!checked.ok) return checked;
   return fulfillPaidPreview({
-    previewId,
+    ...checked,
     stripeSessionId: session.id,
-    shipping,
     checkoutMode: "stripe",
-    paymentIntentId: typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id,
-    eventId: meta.event_id,
     paidAt: new Date().toISOString(),
-    selection,
-    amountCents: quote.amountCents,
   });
 }
 
@@ -314,6 +280,7 @@ export async function persistPaidSessionForDurableQueue(input: {
   shipping: ShippingAddress;
   selection: OrderSelection;
   amountCents: number;
+  amounts?: OrderAmounts;
   paidAt: string;
   paymentIntentId?: string | null;
   eventId?: string;
@@ -322,6 +289,7 @@ export async function persistPaidSessionForDurableQueue(input: {
   return withJobLock(input.previewId, async () => {
     const job = await readJob(input.previewId);
     if (!job) return { ok: false, enqueue: false, error: "Unknown preview." };
+    if (job.paymentHold) return { ok: false, enqueue: false, error: "PAYMENT_UNDER_REVIEW" };
     const action = applyVerifiedPayment(job, { ...input, mode: "stripe" });
     job.updatedAt = new Date().toISOString();
     // Rebuilding the session indexes on replay also repairs partial store writes.
