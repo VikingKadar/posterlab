@@ -15,7 +15,16 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized." }, { status: 401 });
   }
   const now = new Date();
-  const deliverySync = await syncDeliveredOrders(fetch, now);
-  const result = await purgeExpiredCustomerFiles(now);
-  return NextResponse.json({ ok: true, ...result, deliverySync });
+  // An unavailable delivery provider must not block removal of already-expired files.
+  const [cleanup, sync] = await Promise.allSettled([
+    purgeExpiredCustomerFiles(now),
+    syncDeliveredOrders(fetch, now),
+  ]);
+  const result = cleanup.status === "fulfilled" ? cleanup.value : { cleanupUnavailable: true };
+  const deliverySync = sync.status === "fulfilled" ? sync.value : { unavailable: true };
+  const ok = cleanup.status === "fulfilled" && !cleanup.value.failedJobs && !cleanup.value.heldJobs &&
+    sync.status === "fulfilled" && sync.value.errors === 0;
+  return NextResponse.json({ ok, ...result, deliverySync }, {
+    status: ok ? 200 : 503, headers: { "Cache-Control": "private, no-store" },
+  });
 }

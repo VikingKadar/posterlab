@@ -3,7 +3,7 @@ import { AppError, safeErrorMessage } from "@/lib/errors";
 import { flowsEnabled } from "@/lib/flows-mode";
 import { createId } from "@/lib/ids";
 import { convertHeicToJpeg } from "@/lib/heic";
-import { readJob, purgeExpiredCustomerFiles, withJobLock, writeJob } from "@/lib/jobs";
+import { readJob, purgeExpiredCustomerFiles, removeProcessedUploads, withJobLock, writeJob } from "@/lib/jobs";
 import { toWatermarkedPreview } from "@/lib/images";
 import { screenUpload } from "@/lib/moderation";
 import { getImageProvider } from "@/lib/providers";
@@ -17,7 +17,7 @@ import {
   type RateLimitStore,
 } from "@/lib/rate-limit";
 import { getStyle } from "@/lib/styles";
-import { deleteDataFile, readDataFile, writeDataFile } from "@/lib/storage";
+import { readDataFile, writeDataFile } from "@/lib/storage";
 import { getRedis } from "@/lib/redis";
 import { verifyTurnstile } from "@/lib/turnstile";
 import { normalizePhoto } from "@/server/photo";
@@ -115,8 +115,6 @@ export async function startPreview(input: {
 
     const id = createId();
     const relativePath = `uploads/${id}-0.${extensionForMime(mimeType)}`;
-    await writeDataFile(relativePath, bytes);
-
     const job: PreviewJob = {
       id,
       createdAt: now.toISOString(),
@@ -131,7 +129,9 @@ export async function startPreview(input: {
       previewNum,
       fulfillmentStatus: "idle",
     };
+    // A failed or interrupted upload must still have a discoverable cleanup record.
     await writeJob(job);
+    await writeDataFile(relativePath, bytes);
     return {
       id,
       status: "queued",
@@ -243,11 +243,7 @@ export async function processPreview(id: string): Promise<void> {
       fresh.loadTimeMs = Math.max(0, completedAt.getTime() - Date.parse(fresh.createdAt));
       fresh.updatedAt = completedAt.toISOString();
       await writeJob(fresh);
-      if (study) {
-        // Keep only the private processed portrait and its watermarked proof.
-        // If deletion fails, retain the file reference so the regular purge can retry it.
-        for (const upload of fresh.uploads) await deleteDataFile(upload.relativePath).catch(() => undefined);
-      }
+      if (study || generated.provider === "gemini") await removeProcessedUploads(fresh);
     } catch (error) {
       const fresh = await readJob(id);
       if (!fresh) return;

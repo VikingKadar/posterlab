@@ -21,22 +21,24 @@ export async function syncDeliveredOrders(
     checked += 1;
     try {
       const remote = await getArteloOrderStatus(candidate.artelo.id, fetchImpl);
-      if (remote?.status !== "Delivered") continue;
+      if (!remote || remote.id !== candidate.artelo.id) {
+        errors += 1;
+        continue;
+      }
+      if (remote.status !== "Delivered") continue;
       const updated = await withJobLock(candidate.id, async () => {
         const fresh = await readJob(candidate.id);
-        if (!fresh || fresh.deliveredAt) return false;
+        if (!fresh?.paidAt || fresh.deliveredAt || fresh.artelo?.id !== remote.id ||
+            fresh.artelo.mode !== "api" || fresh.artelo.isTestOrder) return false;
         fresh.deliveredAt = now.toISOString();
         fresh.updatedAt = now.toISOString();
         await writeJob(fresh);
         return true;
       });
       if (updated) delivered += 1;
-    } catch (error) {
+    } catch {
       errors += 1;
-      console.error(
-        `[delivery-sync] ${candidate.id}:`,
-        error instanceof Error ? error.message : "unknown error",
-      );
+      // Only aggregate counts go to cron. Never expose order IDs or provider errors.
     }
   }
   return { checked, delivered, errors };

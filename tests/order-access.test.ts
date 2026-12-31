@@ -42,6 +42,8 @@ let job: PreviewJob;
 beforeEach(() => {
   job = payment();
   const store = new LocalFsJobStore();
+  vi.spyOn(store, "readJob").mockResolvedValue(job);
+  vi.spyOn(store, "writeJob").mockResolvedValue(undefined);
   // Deliberately return the same job for a stale Redis session index.
   vi.spyOn(store, "findJobByCheckoutSession").mockResolvedValue(job);
   vi.spyOn(store, "listJobs").mockResolvedValue([job]);

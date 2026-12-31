@@ -1,9 +1,10 @@
-import { isPrimaryPayment } from "@/lib/jobs";
+import { isPrimaryPayment, purchasedFilesAvailable } from "@/lib/jobs";
 import type { PreviewJob } from "@/lib/types";
 
 /** Recheck the session itself, even if a stale checkout index still points here. */
 export function ownsActiveOrder(job: PreviewJob, sessionId: string): boolean {
-  return isPrimaryPayment(job, sessionId) && !job.refundRequestedAt && !job.cancelledAt && job.fulfillmentStatus !== "cancelled";
+  return isPrimaryPayment(job, sessionId) && purchasedFilesAvailable(job) && !job.refundRequestedAt &&
+    !job.cancelledAt && job.fulfillmentStatus !== "cancelled";
 }
 
 export function canCancelOrder(job: PreviewJob, sessionId: string, now = Date.now()): boolean {
