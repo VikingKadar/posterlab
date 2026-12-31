@@ -16,8 +16,12 @@ export const LIQUIDITY_BUFFER_SEK = 10_000;
 
 export const toOre = (sek: number): number => Math.round(sek * ORE_PER_SEK);
 
+function validOre(value: number): boolean {
+  return Number.isSafeInteger(value) && value >= 0;
+}
+
 export function adCapOre(firstLiveBankCreditReconciled: boolean): number {
-  return toOre(firstLiveBankCreditReconciled ? AD_CAP_AFTER_CREDIT_SEK : AD_CAP_BEFORE_CREDIT_SEK);
+  return toOre(firstLiveBankCreditReconciled === true ? AD_CAP_AFTER_CREDIT_SEK : AD_CAP_BEFORE_CREDIT_SEK);
 }
 
 export type AdSpendState = {
@@ -30,6 +34,12 @@ export type AdSpendState = {
 
 /** Remaining headroom under the Meta ad cap, in öre, never negative. */
 export function adSpendRoomOre(state: AdSpendState): number {
+  if (
+    !state ||
+    typeof state.firstLiveBankCreditReconciled !== "boolean" ||
+    !validOre(state.cumulativeDeliveredAdsOre) ||
+    !validOre(state.outstandingAdCommitmentsOre)
+  ) return 0;
   const cap = adCapOre(state.firstLiveBankCreditReconciled);
   return Math.max(0, cap - state.cumulativeDeliveredAdsOre - state.outstandingAdCommitmentsOre);
 }
@@ -61,6 +71,17 @@ export type AuthorizationInput = AdSpendState & CashState & {
  */
 export function newAuthorizationOre(input: AuthorizationInput): number {
   const room = adSpendRoomOre(input);
+  if (room === 0) return 0;
+  // Missing obligations must never behave like zero costs or increase headroom.
+  if (![
+    input.liquidBankFundsOre,
+    input.unpaidAdsOre,
+    input.unpaidStartupOre,
+    input.otherDueCostsOre,
+    input.uncoveredFulfillmentOre,
+    input.uncommittedPeriodAllowanceOre,
+    input.ownerApprovedRoomOre,
+  ].every(validOre)) return 0;
   const available =
     input.liquidBankFundsOre - input.unpaidAdsOre - input.unpaidStartupOre - input.otherDueCostsOre;
   const protectedReserve = Math.max(toOre(LIQUIDITY_BUFFER_SEK), input.uncoveredFulfillmentOre);
@@ -73,7 +94,7 @@ export type Jan22Decision = "STOP" | "HOLD" | "SCALE";
 /**
  * Jan 22 gate, applied against N distinct real paid physical first orders from
  * the frozen deterministic pilot cohort. STOP and cash blocks always take
- * priority over a nominal SCALE eligibility.
+ * priority over a nominal SCALE eligibility. SCALE alone never authorizes spend.
  */
 export function jan22Gate(input: {
   n: number;
@@ -81,17 +102,26 @@ export function jan22Gate(input: {
   netPerClickUsd?: number;
   settledStripeCash?: boolean;
 }): { decision: Jan22Decision; reason?: string } {
-  const n = Math.max(0, Math.floor(input.n));
+  if (!input || !Number.isSafeInteger(input.n) || input.n < 0) {
+    return { decision: "HOLD", reason: "invalid_order_count" };
+  }
+  const { n, physicalCpaUsd, netPerClickUsd, settledStripeCash } = input;
   if (n <= 9) return { decision: "STOP", reason: "below_pilot_threshold" };
   if (n <= 24) return { decision: "HOLD", reason: "pilot_inconclusive" };
-  // 25+ is only SCALE-eligible; the economic gates must still pass.
-  if (input.physicalCpaUsd !== undefined && input.physicalCpaUsd >= 35) {
+  // This is a paid pilot. Zero CPA needs reconciliation before scaling.
+  if (physicalCpaUsd === undefined || !Number.isFinite(physicalCpaUsd) || physicalCpaUsd <= 0) {
+    return { decision: "HOLD", reason: "invalid_cpa" };
+  }
+  if (physicalCpaUsd >= 35) {
     return { decision: "HOLD", reason: "cpa_too_high" };
   }
-  if (input.netPerClickUsd !== undefined && input.netPerClickUsd < 0.75) {
+  if (netPerClickUsd === undefined || !Number.isFinite(netPerClickUsd)) {
+    return { decision: "HOLD", reason: "invalid_contribution_per_click" };
+  }
+  if (netPerClickUsd < 0.75) {
     return { decision: "HOLD", reason: "contribution_per_click_too_low" };
   }
-  if (input.settledStripeCash === false) {
+  if (settledStripeCash !== true) {
     return { decision: "HOLD", reason: "cash_not_settled" };
   }
   return { decision: "SCALE" };
