@@ -35,3 +35,8 @@ Read the relevant skill before working in its domain:
 
 ### Baseline Strategy & Funnel Reference Skills
 - `posterlab-rules`, `cro-checklist`, `tracking-events`, `margin-calc`, `seo-geo` (where any older detail conflicts with v2.4, the 8 v2.4 skills above win).
+
+## Status · 2026-12-31
+
+- Review 07 is ready for owner testing on the draft branch. Payment holds, saved totals, retryable photo cleanup, advertising safeguards and read-only collection pages have local coverage. See [verification and operational limits](docs/review/07-verification.md).
+- No approval for live payments, tracking, customer uploads, ads or deployment. The three collection routes outside local test mode are galleries only. No launch phase has been signed off.
