@@ -3,14 +3,21 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { copy } from "@/lib/copy";
-import { formatUsd, getFrame, quoteOrder } from "@/lib/product";
+import { formatUsd, getFrame } from "@/lib/product";
 import type { PublicPreview } from "@/lib/types";
 
 export function SuccessView({ sessionId }: { sessionId: string }) {
   return <SessionReceipt key={sessionId} sessionId={sessionId} />;
 }
 
-type Receipt = Partial<PublicPreview> & { paid: boolean; needsReview: boolean; canCancel: boolean; cancellationPending?: boolean; testTotalCents?: number };
+type Receipt = Partial<PublicPreview> & {
+  paid: boolean;
+  needsReview: boolean;
+  canCancel: boolean;
+  cancellationPending?: boolean;
+  testTotalCents?: number;
+  paidTotalCents?: number;
+};
 
 function SessionReceipt({ sessionId }: { sessionId: string }) {
   const [order, setOrder] = useState<Receipt | null>(null);
@@ -72,11 +79,10 @@ function SessionReceipt({ sessionId }: { sessionId: string }) {
   }, [sessionId, order?.needsReview, order?.fulfillmentStatus, order?.giftRevealReady, order?.digitalFileReady, order?.orderSelection?.digitalBump, order?.orderSelection?.digitalOnly]);
 
   const paid = Boolean(order?.paid);
-  const quote = order?.orderSelection ? quoteOrder(order.orderSelection, order.styleName) : null;
   const frameName = order?.orderSelection && !order.orderSelection.digitalOnly ? getFrame(order.orderSelection.frame).name : null;
   const isMock = order?.checkoutMode === "mock";
   const test = copy.create.checkout.test;
-  const totalCents = isMock ? order?.testTotalCents : quote?.amountCents;
+  const totalCents = isMock ? order?.testTotalCents : order?.paidTotalCents;
   const digitalOnly = Boolean(order?.orderSelection?.digitalOnly);
 
 
