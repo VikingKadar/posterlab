@@ -27,6 +27,30 @@
     },
     "seo_plan": "docs/seo/keyword-map-and-internal-links.md"
   },
+  "collection_examples": {
+    "pets": {
+      "title": "Pet portraits",
+      "description": "Compare five portrait styles for dogs and cats, from a dark gallery background to a playful chef’s hat.",
+      "tip": "Start with a favorite expression. Look for a photo with clear eyes and space around both ears."
+    },
+    "men": {
+      "title": "Portraits for him",
+      "description": "Explore five portrait ideas for him, from a morning on the lake to an afternoon at the grill.",
+      "tip": "Think of a place where he feels at home. A candid photo with his face in even light can capture that feeling."
+    },
+    "memorial": {
+      "title": "Pet memorial portraits",
+      "description": "Browse five ways to remember a pet, including a sunlit meadow and a quiet spot by the window.",
+      "tip": "A familiar pose can mean more than a perfect photo. Look for the tilt of a head or the way they liked to rest."
+    },
+    "label": "Example portrait",
+    "status": "These AI-assisted examples are for browsing only. Photo uploads and orders are unavailable here.",
+    "test_status": "The test store uses a photo effect and a watermark. No real orders.",
+    "more": "See more examples",
+    "help": "Contact Posterlab",
+    "privacy": "Privacy",
+    "collections": "Portrait collections"
+  },
   "announcement_bar": {
     "_condition": "Show only with a verified, real order-by date.",
     "text": "Valentine's delivery: order by {{ORDER_BY_DATE}} · Free US shipping · Framed 12×16\" for $99"

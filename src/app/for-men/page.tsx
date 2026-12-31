@@ -1,10 +1,12 @@
-import { notFound } from "next/navigation";
+import { CollectionExamples, collectionMetadata } from "@/components/storefront/collection-examples";
 import { CollectionPage } from "@/components/storefront/collection-page";
 import { flowsEnabled } from "@/lib/flows-mode";
 
-export const metadata = { title: "Portraits for Him", robots: { index: false, follow: false } };
+export function generateMetadata() {
+  return collectionMetadata("men");
+}
 
 export default function Page() {
-  if (!flowsEnabled()) notFound();
+  if (!flowsEnabled()) return <CollectionExamples group="men" />;
   return <CollectionPage styleId="M2"/>;
 }

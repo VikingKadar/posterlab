@@ -10,6 +10,7 @@ import { siteUrl } from "@/lib/seo";
 import { studioEnabled } from "@/lib/studio-mode";
 import { flowsEnabled } from "@/lib/flows-mode";
 import { CollectionShell } from "@/components/storefront/shell";
+import { ShopOnly } from "@/components/storefront/shop-only";
 import "./globals.css";
 
 export const dynamic = "force-dynamic";
@@ -49,10 +50,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         </a>
         {studioEnabled() ? <div id="content">{children}</div> : flowsEnabled() ? <CollectionShell>{children}</CollectionShell> : <>
         <TestBanner status={integrationStatus()} />
-        <CutoffBanner />
-        <SiteHeader />
+        <ShopOnly offer><CutoffBanner /></ShopOnly>
+        <ShopOnly><SiteHeader /></ShopOnly>
         <div id="content">{children}</div>
-        <SiteFooter />
+        <ShopOnly><SiteFooter /></ShopOnly>
         </>}
       </body>
     </html>
