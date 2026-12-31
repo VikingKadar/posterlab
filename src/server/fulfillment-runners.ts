@@ -6,6 +6,7 @@ import { buildGiftRevealPdf } from "@/lib/gift-reveal";
 import { posterlabOrderId } from "@/lib/ids";
 import { isPrimaryPayment, readJob, withJobLock, writeJob } from "@/lib/jobs";
 import { PRODUCT, quoteOrder, selectionEquals } from "@/lib/product";
+import { hasPaymentHold } from "@/lib/payment-hold";
 import { signedPrintUrl } from "@/lib/signed-url";
 import { readDataFile, writeDataFile } from "@/lib/storage";
 import { getStyle } from "@/lib/styles";
@@ -38,6 +39,8 @@ export function createFulfillmentRunners(deps: FulfillmentRunnerDeps = {}): Reco
   async function active(order: PaidOrder) {
     const job = await read(order.previewId);
     if (!job) throw new Error("JOB_NOT_FOUND");
+    // Returning normally checkpoints a step as done even if no print took place.
+    if (job.paymentHold || await hasPaymentHold(order.checkoutSessionId)) throw new Error("PAYMENT_UNDER_REVIEW");
     if (order.cancelledAt || job.cancelledAt || job.fulfillmentStatus === "cancelled" ||
         !isPrimaryPayment(job, order.checkoutSessionId)) return null;
     if (job.refundRequestedAt) throw new Error("REFUND_RECONCILIATION_REQUIRED");

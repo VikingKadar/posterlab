@@ -119,6 +119,7 @@ export async function fulfillPaidPreview(input: {
       paymentIntentId: input.paymentIntentId, eventId: input.eventId, tracking: input.tracking,
     });
     job.updatedAt = nowIso;
+    if (action === "conflict") return { ok: false, retry: false, error: "RECEIPT_CONFLICT" };
     if (action === "stop") {
       await writeJob(job);
       return { ok: true, job, duplicate: true };

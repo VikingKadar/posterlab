@@ -14,7 +14,7 @@ export async function GET(request: Request) {
     if (!sessionId || sessionId.length > 200) throw new AppError("Order not found.", 404);
     const job = await findJobByCheckoutSession(sessionId);
     const headers = { "Cache-Control": "private, no-store" };
-    if ((!job?.paidAt || job.paymentHold) && /^cs_[a-zA-Z0-9_]+$/.test(sessionId) && await hasPaymentHold(sessionId)) {
+    if (/^cs_[a-zA-Z0-9_]+$/.test(sessionId) && await hasPaymentHold(sessionId)) {
       return NextResponse.json({ paid: true, needsReview: true, canCancel: false }, { headers });
     }
     if (!job) throw new AppError("Order not found.", 404);

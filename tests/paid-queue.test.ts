@@ -232,13 +232,69 @@ describe("signed Stripe delivery through the queue routes with local test double
     expect((await pay(a,9900,paidAt+15,"paid","checkout.session.async_payment_succeeded")).status).toBe(200);
     expect(io.publish).toHaveBeenCalledOnce();
   });
-  it("holds an already prepared order when a later webhook contradicts its receipt",async()=>{
+  it.each([{amount_total:9800},{metadata:{}},{payment_intent:"pi_different"},{metadata:{preview_id:"ee".repeat(16)}}])("holds a prepared order without recording the print as done for %j",async(extra)=>{
     await pay(a);
     await work("prepare");
-    expect((await pay(a,9800)).status).toBe(400);
+    expect((await pay(a,9900,paidAt,"paid","checkout.session.completed","usd",extra)).status).toBe(400);
     expect(await getJob()).toMatchObject({paymentHold:true,needsReview:true,checkout:{amountCents:9900}});
-    await work("artelo");
+    expect((await work("artelo")).status).toBe(500);
+    expect((await ledger(a))?.steps.artelo).toBeUndefined();
     expect(io.print).not.toHaveBeenCalled();
+  });
+  it("refuses to print or checkpoint steps if the hold is durable but the job flag write failed",async()=>{
+    await pay(a);
+    await redis.set("payment-hold:"+a,{reason:"PRICE"});
+    expect((await work("prepare")).status).toBe(500);
+    expect((await ledger(a))?.steps).toEqual({});
+    expect(io.confirm).not.toHaveBeenCalled();
+    expect(io.scale).not.toHaveBeenCalled();
+  });
+  it("does not acknowledge or dispatch an anomaly when the review store is unavailable",async()=>{
+    const set = redis.set.bind(redis);
+    let failed = false;
+    vi.spyOn(redis,"set").mockImplementation(async (key,value,opts)=>{
+      if (key==="payment-hold:"+a && !failed) { failed=true; throw new Error("review store unavailable"); }
+      return set(key,value,opts);
+    });
+    await expect(pay(a,9800)).rejects.toThrow("review store unavailable");
+    expect(await ledger(a)).toBeNull();
+    expect((await pay(a,9800)).status).toBe(400);
+    expect(await redis.get("payment-hold:"+a)).toMatchObject({amountCents:9800,reason:"PRICE"});
+    expect(await redis.smembers("payment-holds")).toEqual([a]);
+    expect(io.publish).not.toHaveBeenCalled();
+  });
+  it("keeps a single receipt and stops printing on concurrent conflicting amounts",async()=>{
+    const both = await Promise.all([pay(a),pay(a,9900,paidAt,"paid","checkout.session.completed","usd",{
+      amount_subtotal:9900,amount_total:10692,total_details:{amount_tax:792,amount_shipping:0,amount_discount:0}
+    })]);
+    expect(both.map(r=>r.status).sort()).toEqual([200,400]);
+    expect((await getJob()).paidSessions).toHaveLength(1);
+    expect(await redis.smembers("payment-holds")).toEqual([a]);
+    expect((await work("prepare")).status).toBe(500);
+    expect(io.print).not.toHaveBeenCalled();
+  });
+  it("resumes a pre-migration paid order with its original price", async()=>{
+    const job=await getJob();
+    const selection={frame:"oak",pack:"single",digitalBump:false} as const;
+    job.checkout={...job.checkout!,sessionId:a,selection,amountCents:9400};
+    job.paidAt=new Date(paidAt*1000).toISOString();
+    job.paidSessions=[{sessionId:a,selection,amountCents:9400,paidAt:job.paidAt}];
+    job.shipping={name:"Test QA",email:"qa@example.com",street1:"100 Main St",city:"Miami",state:"FL",zipcode:"33101",country:"US"};
+    await writeJob(job);
+    expect((await pay(a,9400)).status).toBe(200);
+    expect((await work("prepare")).status).toBe(200);
+    expect((await work("artelo")).status).toBe(200);
+    expect(io.print.mock.calls[0][0].total).toBe(94);
+  });
+  it("preserves B's older price after A was paid first",async()=>{
+    const job=await getJob();
+    job.checkout={...job.checkout!,sessionId:b,amountCents:9400};
+    job.previousQuotes=[{sessionId:a,amountCents:9400,selection:{frame:"oak",pack:"single",digitalBump:false}}];
+    await writeJob(job);
+    expect((await pay(a,9400)).status).toBe(200);
+    expect((await pay(b,9400)).status).toBe(200);
+    expect((await getJob()).paidSessions?.[1]).toMatchObject({sessionId:b,amountCents:9400,needsReview:true});
+    expect(io.publish).toHaveBeenCalledOnce();
   });
   it.each([
     [11400,912,0,12312], [9900,792,795,11487], [16400,1312,795,18507], [2900,232,0,3132],

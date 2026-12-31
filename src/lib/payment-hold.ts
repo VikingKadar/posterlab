@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { getJobStore, RedisJobStore } from "@/lib/job-store";
 import { resolveDataPath } from "@/lib/storage";
 import { isJobId } from "@/lib/ids";
-import { readJob, withJobLock, writeJob } from "@/lib/jobs";
+import { findJobByCheckoutSession, readJob, withJobLock, writeJob } from "@/lib/jobs";
 import type Stripe from "stripe";
 
 type HoldReason = "UNKNOWN_PREVIEW" | "INVALID_SELECTION" | "CURRENCY" | "PRICE" |
@@ -54,11 +54,14 @@ export async function holdPayment(session: Stripe.Checkout.Session, reason: Hold
     }
   }
   console.error("[checkout] Paid session held for reconciliation", reason);
-  if (receipt.previewId) {
-    const id = receipt.previewId;
+  const indexed = await findJobByCheckoutSession(session.id);
+  const id = indexed?.id ?? receipt.previewId;
+  if (id) {
     await withJobLock(id, async () => {
       const job = await readJob(id);
       if (!job || job.paymentHold) return;
+      if (indexed && job.checkout?.sessionId !== session.id &&
+          !job.paidSessions?.some(p => p.sessionId === session.id)) return;
       // An unrelated second charge cannot supersede the first confirmed order.
       if (job.paidAt && job.checkout?.sessionId !== session.id) return;
       await writeJob({ ...job, paymentHold: true, needsReview: true, updatedAt: new Date().toISOString() });

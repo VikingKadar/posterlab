@@ -6,7 +6,7 @@ import { fulfillPaidPreview, type FulfillmentResult } from "@/lib/fulfillment";
 import { readJob, withJobLock, writeJob } from "@/lib/jobs";
 import { parseOrderSelection, quoteOrder, selectionEquals, type OrderSelection } from "@/lib/product";
 import { assessPaidCheckout } from "@/lib/paid-checkout";
-import { hasPaymentHold } from "@/lib/payment-hold";
+import { hasPaymentHold, holdPayment } from "@/lib/payment-hold";
 import { getStyle } from "@/lib/styles";
 import { newEventId } from "@/lib/tracking";
 import type { OrderAmounts, ShippingAddress } from "@/lib/types";
@@ -260,12 +260,17 @@ export async function onCheckoutCompleted(session: Stripe.Checkout.Session): Pro
 
   const checked = await assessPaidCheckout(session);
   if (!checked.ok) return checked;
-  return fulfillPaidPreview({
+  const result = await fulfillPaidPreview({
     ...checked,
     stripeSessionId: session.id,
     checkoutMode: "stripe",
     paidAt: new Date().toISOString(),
   });
+  if (!result.ok && result.error === "RECEIPT_CONFLICT") {
+    await holdPayment(session, "RECEIPT_CONFLICT");
+    return { ok: false, retry: false, error: "PAYMENT_UNDER_REVIEW" };
+  }
+  return result;
 }
 
 /**
@@ -291,6 +296,14 @@ export async function persistPaidSessionForDurableQueue(input: {
     if (!job) return { ok: false, enqueue: false, error: "Unknown preview." };
     if (job.paymentHold) return { ok: false, enqueue: false, error: "PAYMENT_UNDER_REVIEW" };
     const action = applyVerifiedPayment(job, { ...input, mode: "stripe" });
+    if (action === "conflict") {
+      // Stop an in-flight worker before releasing the lock. The route records
+      // the discrepant charge separately after the lock is released.
+      if (!job.paidAt || job.checkout?.sessionId === input.sessionId) {
+        await writeJob({ ...job, paymentHold: true, needsReview: true, updatedAt: new Date().toISOString() });
+      }
+      return { ok: false, enqueue: false, error: "RECEIPT_CONFLICT" };
+    }
     job.updatedAt = new Date().toISOString();
     // Rebuilding the session indexes on replay also repairs partial store writes.
     await writeJob(job);

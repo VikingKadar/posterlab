@@ -1,6 +1,6 @@
 import type Stripe from "stripe";
 import { isJobId } from "@/lib/ids";
-import { readJob } from "@/lib/jobs";
+import { findJobByCheckoutSession, readJob } from "@/lib/jobs";
 import { hasPaymentHold, holdPayment } from "@/lib/payment-hold";
 import { parseOrderSelection, quoteOrder, selectionEquals, type OrderSelection } from "@/lib/product";
 import { shippingFromStripeFields } from "@/lib/shipping";
@@ -57,6 +57,8 @@ export async function assessPaidCheckout(session: Stripe.Checkout.Session) {
   if (!previewId || !isJobId(previewId) ||
       (session.client_reference_id != null && session.client_reference_id !== previewId)) return reject("UNKNOWN_PREVIEW");
   if (session.currency?.toLowerCase() !== "usd") return reject("CURRENCY");
+  const indexed = await findJobByCheckoutSession(session.id);
+  if (indexed && indexed.id !== previewId) return reject("RECEIPT_CONFLICT");
   const job = await readJob(previewId);
   if (!job) return reject("UNKNOWN_PREVIEW");
   if (job.paymentHold) return reject("RECEIPT_CONFLICT");

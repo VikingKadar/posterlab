@@ -66,7 +66,7 @@ export async function POST(request: Request) {
       paidAt: new Date(event.created * 1000).toISOString(),
     });
     if (!persisted.ok) {
-      await holdPayment(session, "ORDER_UNAVAILABLE");
+      await holdPayment(session, persisted.error === "RECEIPT_CONFLICT" ? "RECEIPT_CONFLICT" : "ORDER_UNAVAILABLE");
       return NextResponse.json({ error: "PAYMENT_UNDER_REVIEW" }, { status: 400 });
     }
     if (!persisted.enqueue) return NextResponse.json({ received: true }); // second paid or duplicate: no print job

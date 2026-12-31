@@ -65,7 +65,7 @@ describe("order total at payment", () => {
     expect(response.headers.get("cache-control")).toContain("no-store");
     expect(payload.paidTotalCents).toBe(cents);
     expect(payload).not.toHaveProperty("testTotalCents");
-    expect(hasPaymentHold).not.toHaveBeenCalled();
+    expect(hasPaymentHold).toHaveBeenCalledWith(sessionId);
     const email = buildOrderConfirmationEmail(job);
     for (const rendered of [renderReceipt(payload), email.text, email.html]) {
       expect(rendered).toContain(total);
@@ -106,7 +106,7 @@ describe("order total at payment", () => {
     expect(payload.needsReview).toBe(true);
     expect(payload).not.toHaveProperty("paidTotalCents");
     expect(payload).not.toHaveProperty("testTotalCents");
-    expect(hasPaymentHold).not.toHaveBeenCalled();
+    expect(hasPaymentHold).toHaveBeenCalledWith("cs_test_secondary");
   });
 
   it("falls back to the paid checkout for older orders without a session ledger", async () => {
@@ -138,9 +138,9 @@ describe("order total at payment", () => {
 });
 
 describe("unresolved payments", () => {
-  it.each(["missing", "unpaid"])("reveals only the review status for a held session with %s job", async (state) => {
+  it.each(["missing", "unpaid", "paid"])("reveals only the review status for a held session with %s job", async (state) => {
     const job = paidJob(11487);
-    delete job.paidAt;
+    if (state !== "paid") delete job.paidAt;
     vi.mocked(findJobByCheckoutSession).mockResolvedValue(state === "missing" ? null : job);
     vi.mocked(hasPaymentHold).mockResolvedValue(true);
     const response = await receipt(request());
