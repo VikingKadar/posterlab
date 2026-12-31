@@ -18,7 +18,7 @@ export async function readDataFile(relativePath: string): Promise<Buffer> {
   return bytes;
 }
 
-export async function deleteDataFile(relativePath: string): Promise<void> {
+export async function deleteDataFile(relativePath: string) {
   assertPrivateStorageReady(process.env);
-  await getObjectStorage().deletePrivate(relativePath);
+  return getObjectStorage().deletePrivate(relativePath);
 }

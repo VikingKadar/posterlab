@@ -8,6 +8,7 @@ import {
 } from "@/lib/tracking-events";
 import { metaCapiEnabled } from "@/lib/env";
 import { stripQuery } from "@/server/meta-capi";
+import { scrubAnalyticsUrls } from "@/lib/analytics-url";
 
 export type TrackingPropertyValue = string | number | boolean | string[] | number[];
 export type TrackingProperties = Record<string, TrackingPropertyValue>;
@@ -144,6 +145,7 @@ export function buildPostHogPayload(input: {
     ...(input.referrer ? { $referrer: input.referrer } : {}),
     distinct_id: input.distinctId,
   };
+  scrubAnalyticsUrls(properties);
   return {
     api_key: posthogKey,
     event: input.event,
@@ -175,6 +177,8 @@ export function buildMetaCapiPayload(input: {
   const definition = META_EVENT_MAP[input.event];
   if (!definition) return null;
   const config = trackingConfig();
+  const customData = { ...(input.properties ?? {}), event_id: input.eventId };
+  scrubAnalyticsUrls(customData);
   const payload: Record<string, unknown> = {
     data: [
       {
@@ -184,7 +188,7 @@ export function buildMetaCapiPayload(input: {
         action_source: "website",
         event_source_url: stripQuery(input.url ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"),
         user_data: buildMetaUserData(input.userData),
-        custom_data: { ...(input.properties ?? {}), event_id: input.eventId },
+        custom_data: customData,
       },
     ],
   };

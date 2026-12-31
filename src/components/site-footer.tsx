@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PrivacyChoices } from "@/components/privacy-choices";
 import { copy } from "@/lib/copy";
 import { COMPANY, SUPPORT_EMAIL } from "@/lib/site-config";
 
@@ -23,7 +24,11 @@ export function SiteFooter() {
           {COMPANY.legalName}, {COMPANY.street}, {COMPANY.country} · <a href={`mailto:${SUPPORT_EMAIL}`} className="underline">{SUPPORT_EMAIL}</a>
         </address>
         <nav className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-small" aria-label="Footer">
-          {helpLinks.map((link) => (
+          {helpLinks.map((link) => link.href === "/order-status" ? (
+            <a key={link.href} href={link.href} className="inline-flex min-h-11 items-center text-ink underline-offset-4 hover:underline">
+              {link.label}
+            </a>
+          ) : (
             <Link key={link.href} href={link.href} className="inline-flex min-h-11 items-center text-ink underline-offset-4 hover:underline">
               {link.label}
             </Link>
@@ -32,6 +37,7 @@ export function SiteFooter() {
             {copy.nav.cta}
           </Link>
         </nav>
+        <PrivacyChoices />
       </div>
     </footer>
   );

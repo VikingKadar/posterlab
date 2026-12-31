@@ -2,11 +2,9 @@
 
 import { useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 import { copy, fillCopy, previewCount } from "@/lib/copy";
 import { preparePhoto } from "@/lib/client-resize";
 import type { StyleId, PublicStyle } from "@/lib/styles";
-import { trackBrowserEvent, getVisitorId } from "@/lib/tracking-client";
 import { DemandFallback } from "@/components/demand-fallback";
 
 type StartedResponse = {
@@ -33,7 +31,6 @@ export function CreateForm({
   turnstileSiteKey: string;
   maxUploadMb: number;
 }) {
-  const router = useRouter();
   const [styleId, setStyleId] = useState<StyleId | "">(initialStyleId ?? "");
   const [photo, setPhoto] = useState<Awaited<ReturnType<typeof preparePhoto>>>(null);
   const [preparing, setPreparing] = useState(false);
@@ -46,7 +43,6 @@ export function CreateForm({
   const [dragging, setDragging] = useState(false);
   const [budgetBlocked, setBudgetBlocked] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  const preselectedTracked = useRef(false);
 
   useEffect(() => {
     if (!turnstileSiteKey) return;
@@ -64,13 +60,6 @@ export function CreateForm({
     document.body.appendChild(script);
   }, [turnstileSiteKey]);
 
-  useEffect(() => {
-    if (!initialStyleId || preselectedTracked.current) return;
-    preselectedTracked.current = true;
-    const style = styles.find((item) => item.id === initialStyleId);
-    if (!style) return;
-    trackBrowserEvent("style_selected", { style: style.id, preselected: true });
-  }, [initialStyleId, styles]);
 
   useEffect(() => () => {
     if (photo?.thumbnail) URL.revokeObjectURL(photo.thumbnail);
@@ -82,12 +71,8 @@ export function CreateForm({
     if (next === styleId) return;
     setStyleId(next);
     setError(null);
-    trackBrowserEvent("style_selected", { style: next, preselected: false });
   }
 
-  function notePhotoStarted(source: string) {
-    trackBrowserEvent("photo_upload_started", { source });
-  }
 
   async function acceptFile(candidate: File | undefined) {
     if (!candidate || submitting) return;
@@ -108,7 +93,6 @@ export function CreateForm({
   function onDrop(event: DragEvent<HTMLButtonElement>) {
     event.preventDefault();
     setDragging(false);
-    notePhotoStarted("drop");
     void acceptFile(event.dataTransfer.files?.[0]);
   }
 
@@ -128,7 +112,6 @@ export function CreateForm({
     const data = new FormData(form);
     data.set("photo", file);
     data.set("styleId", styleId);
-    data.set("visitorId", getVisitorId());
     const token = data.get("cf-turnstile-response");
     if (typeof token === "string" && token) data.set("turnstileToken", token);
     setSubmitting(true);
@@ -140,13 +123,7 @@ export function CreateForm({
         if (payload.code === "PREVIEW_LIMIT" || payload.code === "PREVIEW_NETWORK_LIMIT") setPreviewsLeft(0);
         throw new Error(payload.error || "Could not start a preview.");
       }
-      const upload = payload.upload;
-      trackBrowserEvent("photo_uploaded", {
-        mime_type: upload?.mimeType ?? "image/jpeg",
-        converted_heic: Boolean(upload?.convertedHeic ?? upload?.converted_heic),
-        size_kb: upload?.sizeKb ?? upload?.size_kb ?? Math.round(file.size / 1024),
-      });
-      router.push(`/preview/${payload.id}` + (offerSlug ? "?offer=" + offerSlug : ""));
+      window.location.assign(`/preview/${payload.id}` + (offerSlug ? "?offer=" + encodeURIComponent(offerSlug) : ""));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not start a preview.");
       setSubmitting(false);
@@ -179,7 +156,7 @@ export function CreateForm({
             </label>
           ))}
         </div>
-        {styleId && <p className="mt-1.5 text-small text-umber" aria-live="polite">{copy.create.style_notes[styleId]}</p>}
+        {styleId && styleId in copy.create.style_notes && <p className="mt-1.5 text-small text-umber" aria-live="polite">{copy.create.style_notes[styleId as keyof typeof copy.create.style_notes]}</p>}
       </fieldset>
 
       <section id="upload" aria-labelledby="upload-heading">
@@ -205,7 +182,6 @@ export function CreateForm({
             </button>
             <input ref={inputRef} className="ph-no-capture hidden" type="file" name="photo"
               accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
-              onClick={() => notePhotoStarted("picker")}
               onChange={(event) => {
                 void acceptFile(event.target.files?.[0]);
                 event.target.value = "";

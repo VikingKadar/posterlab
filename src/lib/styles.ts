@@ -1,7 +1,11 @@
 import siteCopy from "../../content/site-copy.json";
+import { flowsEnabled } from "@/lib/flows-mode";
+import { scenes } from "@/lib/studio-catalog";
 
 export const STYLE_IDS = ["gallery", "scandinavian", "royal"] as const;
-export type StyleId = (typeof STYLE_IDS)[number];
+type StandardId = (typeof STYLE_IDS)[number];
+const LOCAL_IDS = ["D4", "D5", "M1", "M2", "M3", "M4", "M5", "C1", "C2", "C3", "C4", "C5"] as const;
+export type StyleId = StandardId | (typeof LOCAL_IDS)[number];
 
 export type StyleSwatch = {
   from: string;
@@ -21,7 +25,7 @@ export type Style = {
 
 export type PublicStyle = Omit<Style, "prompt">;
 
-const STYLE_DETAILS: Record<StyleId, { swatch: StyleSwatch; prompt: string }> = {
+const STYLE_DETAILS: Record<StandardId, { swatch: StyleSwatch; prompt: string }> = {
   gallery: {
     swatch: { from: "#261C18", to: "#5A3A2C", accent: "#B08D57" },
     prompt:
@@ -47,7 +51,7 @@ const copyItems = siteCopy.styles.items as {
   best_for: string;
 }[];
 
-function buildStyle(id: StyleId): Style {
+function buildStyle(id: StandardId): Style {
   const item = copyItems.find((candidate) => candidate.id === id);
   if (!item) throw new Error(`Missing approved copy for style ${id}`);
   return {
@@ -63,8 +67,20 @@ function buildStyle(id: StyleId): Style {
 /** Exactly three styles, in the locked order. */
 export const STYLES: readonly Style[] = STYLE_IDS.map(buildStyle);
 
+// Never offer these photographic studies to a real image generator or its public catalog.
+const LOCAL_STYLES: readonly Style[] = LOCAL_IDS.map(id => {
+  const scene = scenes.find(item => item.id === id);
+  if (!scene) throw new Error(`Missing local scene ${id}`);
+  return {
+    id, name: scene.name, tagline: scene.blurb, description: scene.blurb, bestFor: scene.photoTip,
+    swatch: STYLE_DETAILS[scene.group === "memorial" ? "scandinavian" : "gallery"].swatch,
+    prompt: "",
+  };
+});
+
 export function getStyle(id: string): Style | undefined {
-  return STYLES.find((style) => style.id === id);
+  return STYLES.find(style => style.id === id) ??
+    (flowsEnabled() ? LOCAL_STYLES.find(style => style.id === id) : undefined);
 }
 
 export function publicStyles(): PublicStyle[] {
@@ -79,5 +95,5 @@ export function publicStyles(): PublicStyle[] {
 }
 
 export function isStyleId(value: unknown): value is StyleId {
-  return typeof value === "string" && (STYLE_IDS as readonly string[]).includes(value);
+  return typeof value === "string" && Boolean(getStyle(value));
 }

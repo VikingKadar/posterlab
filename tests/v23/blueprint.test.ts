@@ -1,7 +1,7 @@
 import sharp from "sharp";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ArteloClient, buildArteloOrder, PRINT_FILE } from "@/server/artelo-client";
-import { contextFromMetadata, toStripeMetadata } from "@/server/checkout-metadata";
+import { toStripeMetadata } from "@/server/checkout-metadata";
 import { assertLiveReady } from "@/server/env-guard";
 import { recordPaidOrder, runFulfillment, type StepRunner } from "@/server/fulfillment-steps";
 import { paintWithCheck } from "@/server/gemini-images";
@@ -29,7 +29,9 @@ describe("Meta CAPI", () => {
   });
   it("builds a stable purchase without leaking the session id in the URL", () => {
     const p = buildPurchase({ checkoutSessionId: "cs_1", paidAtUnix: 1797890000, orderId: "PL-1", valueUsd: 114, contentIds: ["royal-black"], quantity: 1, buyer: { email: "a@b.co" }, ctx: { userAgent: "UA", ip: "1.1.1.1", fbc: buildFbc("AbC", 1554763741205), sourceUrl: "https://x.co/success?session_id=cs_1" } });
-    expect(p.event_id).toBe("purchase_cs_1"); expect(p.event_source_url).toBe("https://x.co/success");
+    expect(p.event_id).toMatch(/^purchase_[a-f0-9]{64}$/);
+    expect(JSON.stringify(p)).not.toContain("cs_1");
+    expect(p.event_source_url).toBe("https://x.co/success");
     expect(p.user_data.fbc).toBe("fb.1.1554763741205.AbC"); expect(p.user_data).toMatchObject({ client_ip_address: "1.1.1.1", client_user_agent: "UA" });
   });
   it("throws when Meta does not confirm the event", async () => {
@@ -38,10 +40,12 @@ describe("Meta CAPI", () => {
 });
 
 describe("Stripe metadata", () => {
-  it("round-trips the match context and drops over-long values instead of cutting them", () => {
+  it("keeps even valid campaign and matching inputs out of Stripe", () => {
     const base = { checkoutRef: "r", previewId: "p", style: "royal", frame: "black", pack: "single", digitalBump: false, totalCents: 9900, attribution: { utm_source: "meta" } };
     const ctx = { fbp: "fb.1.1.2", fbc: "fb.1.1.x", ip: "2001:db8::1", userAgent: "UA", visitorId: "v", sourceUrl: "https://x.co" };
-    expect(contextFromMetadata(toStripeMetadata({ ...base, ctx }))).toEqual(ctx);
+    expect(toStripeMetadata({ ...base, ctx })).toEqual({
+      checkout_ref:"r", preview_id:"p", style:"royal", frame:"black", pack:"single", digital_bump:"false", order_total_cents:"9900",
+    });
     expect(toStripeMetadata({ ...base, ctx: { ...ctx, fbc: "x".repeat(501) } }).fbc).toBeUndefined();
   });
 });

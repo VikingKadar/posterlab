@@ -7,6 +7,9 @@ import { MAX_UPLOAD_MB } from "@/lib/uploads";
 import { formatUsd } from "@/lib/product";
 import { remainingPreviews } from "@/lib/preview-availability";
 import { isStyleId, publicStyles } from "@/lib/styles";
+import { CollectionPage } from "@/components/storefront/collection-page";
+import { flowsEnabled } from "@/lib/flows-mode";
+import { getCollectionForStyle } from "@/lib/collections";
 
 export async function generateMetadata({
   searchParams,
@@ -15,6 +18,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const params = await searchParams;
   const style = Array.isArray(params.style) ? params.style[0] : params.style;
+  if (flowsEnabled()) return {title: getCollectionForStyle(style ?? "").name, robots: { index: false, follow: false }};
   // Style-deep links are entry points for ads, not canonical indexable pages.
   if (style || params.offer) {
     return { title: "Preview Your Pet Free", robots: { index: false, follow: true }, alternates: { canonical: "/create" } };
@@ -33,6 +37,7 @@ export default async function CreatePage({
   const styles = publicStyles();
 
   const offer = findOffer(params.offer);
+  if (flowsEnabled()) return <CollectionPage styleId={initialStyleId} offerSlug={offer?.slug}/>;
   const previewsLeft = await remainingPreviews();
 
   return (

@@ -12,10 +12,12 @@ import { AppError } from "@/lib/errors";
  * /api/print/[id] route (src/lib/signed-url.ts), independent of this store.
  */
 
+export type DeleteResult = "deleted" | "missing";
+
 export interface ObjectStorage {
   putPrivate(key: string, bytes: Buffer, contentType?: string): Promise<void>;
   getPrivate(key: string): Promise<Buffer | null>;
-  deletePrivate(key: string): Promise<void>;
+  deletePrivate(key: string): Promise<DeleteResult>;
   getSignedUrl(key: string, ttlSeconds: number): Promise<string>;
 }
 
@@ -49,11 +51,13 @@ export class LocalFsObjectStorage implements ObjectStorage {
     }
   }
 
-  async deletePrivate(key: string): Promise<void> {
+  async deletePrivate(key: string): Promise<DeleteResult> {
     try {
       await unlink(resolveDataPath(key));
+      return "deleted";
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return "missing";
+      throw error;
     }
   }
 
@@ -77,11 +81,12 @@ export class VercelBlobObjectStorage implements ObjectStorage {
     return Buffer.from(body);
   }
 
-  async deletePrivate(key: string): Promise<void> {
+  async deletePrivate(key: string): Promise<DeleteResult> {
     try {
       await del(key, { token: this.token });
+      return "deleted";
     } catch (error) {
-      if (error instanceof BlobNotFoundError) return;
+      if (error instanceof BlobNotFoundError) return "missing";
       throw error;
     }
   }
@@ -104,8 +109,8 @@ export class InMemoryObjectStorage implements ObjectStorage {
     return value ? Buffer.from(value) : null;
   }
 
-  async deletePrivate(key: string): Promise<void> {
-    this.objects.delete(key);
+  async deletePrivate(key: string): Promise<DeleteResult> {
+    return this.objects.delete(key) ? "deleted" : "missing";
   }
 
   async getSignedUrl(key: string): Promise<string> {

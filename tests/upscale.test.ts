@@ -17,6 +17,19 @@ async function sourceJpeg(): Promise<Buffer> {
 }
 
 describe("post-purchase upscale", () => {
+  it("only polls the persisted process after a retry, never submits a new job", async () => {
+    process.env.TOPAZ_API_KEY = "local-test";
+    process.env.TOPAZ_API_BASE = "https://topaz.example/image/v1";
+    const calls: string[] = [];
+    await expect(upscaleApprovedPreview(await sourceJpeg(), {
+      resumeProcessId: "saved-1",
+      fetchImpl: async (url) => {
+        calls.push(String(url));
+        return new Response("offline", {status:503});
+      },
+    })).rejects.toThrow("Topaz status check failed");
+    expect(calls).toEqual(["https://topaz.example/image/v1/status/saved-1"]);
+  });
   it("uses the local exact-preview fallback when no Topaz key is configured", async () => {
     delete process.env.TOPAZ_API_KEY;
     const result = await upscaleApprovedPreview(await sourceJpeg());

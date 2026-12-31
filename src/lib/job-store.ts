@@ -131,8 +131,9 @@ export class RedisJobStore implements JobStore {
         await this.redis.del(this.sessionKey(paid.sessionId));
       }
     }
-    await this.redis.srem(this.indexKey(), id);
+    // Keep an interrupted metadata deletion discoverable by the next cleanup sweep.
     await this.redis.del(this.jobKey(id));
+    await this.redis.srem(this.indexKey(), id);
   }
 
   async listJobs(): Promise<PreviewJob[]> {

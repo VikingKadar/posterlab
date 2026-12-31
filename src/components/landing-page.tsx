@@ -3,6 +3,7 @@ import Link from "next/link";
 import { FunnelLink } from "@/components/funnel-link";
 import { portraitHelp } from "@/lib/portrait-help";
 import { getStyle } from "@/lib/styles";
+import { flowsEnabled } from "@/lib/flows-mode";
 import {
   breadcrumbJsonLd,
   faqJsonLd,
@@ -27,31 +28,37 @@ export function LandingPage({ slug, content }: { slug: LandingSlug; content: Lan
   });
 
   return (
-    <main className="mx-auto max-w-3xl px-5 py-10">
+    <main className="mx-auto max-w-3xl px-5 py-5 sm:py-10">
       <JsonLd data={breadcrumbJsonLd(breadcrumb)} />
       <JsonLd data={productJsonLd(content.meta_description)} />
       {content.faq?.length ? <JsonLd data={faqJsonLd(content.faq)} /> : null}
 
-      <h1 className="font-serif text-h1 text-balance lg:text-h1-lg">{content.h1}</h1>
-      <p className="mt-3 text-lg text-umber">{content.subhead}</p>
-      <p className="mt-2 text-small text-umber">12 × 16 in · Black or natural oak</p>
-      <p className="mt-1 text-small text-umber">{portraitHelp.price}</p>
+      <h1 className="font-serif text-[28px] leading-[1.06] text-balance sm:text-h1 lg:text-h1-lg">{content.h1}</h1>
+      <div className="mt-4 grid grid-cols-[40%_1fr] items-center gap-4 sm:gap-8">
+        <figure>
+          <Image width={320} height={427} className="w-full" priority
+            src={`/images/sample-${styleId}.webp`}
+            alt={`Example pet portrait in ${styleName}`} />
+          <figcaption className="mt-1 text-center text-small text-umber">Example portrait</figcaption>
+        </figure>
+        <div>
+          {tip && <h2 className="font-serif text-2xl leading-tight sm:text-4xl">{styleName}</h2>}
+          <p className="mt-2 text-small text-umber sm:text-lg">{content.subhead}</p>
+          <p className="mt-2 text-small">12 × 16 in<br />Black or natural oak</p>
+        </div>
+      </div>
+      <p className="mt-3 text-small text-umber">{portraitHelp.price}</p>
 
       <FunnelLink
         href={ctaHref}
-        className="mt-4 inline-flex min-h-[54px] items-center justify-center rounded-ui bg-ink px-6 text-[17px] font-semibold text-paper transition-colors hover:bg-ink-hover"
+        className="mt-4 inline-flex min-h-[56px] w-full items-center justify-center rounded-ui bg-ink px-3 text-[16px] font-semibold text-paper transition-colors hover:bg-ink-hover"
       >
         {action}
       </FunnelLink>
       {tip && <p className="mt-3 text-small text-umber">{tip}</p>}
-      <p className="mt-2 text-small text-umber">AI-assisted example portraits. Preview before you pay.</p>
-
-      <figure className="mt-6 max-w-xs">
-        <Image width={320} height={427} className="w-full"
-          src={`/images/sample-${styleId}.webp`}
-          alt={`Example pet portrait in ${styleName}`} />
-        <figcaption className="mt-1 text-small text-umber">Example portrait · {styleName}</figcaption>
-      </figure>
+      <p className="mt-2 text-small text-umber">{flowsEnabled()
+        ? "This test uses a photo effect. Your preview will have a watermark."
+        : "AI-assisted example portraits. Preview before you pay."}</p>
 
       {content.intro ? <p className="mt-8 text-umber">{content.intro}</p> : null}
 

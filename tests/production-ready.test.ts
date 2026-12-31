@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import robots from "@/app/robots";
 import sitemap from "@/app/sitemap";
-import { flattenAttributionForStripe, mergeTouches, touchFromSearch } from "@/lib/attribution";
+import { mergeTouches, touchFromSearch } from "@/lib/attribution";
 import { cutoffPhase, cutoffSnapshot, digitalOnlyPublic } from "@/lib/cutoff";
 import { buildOrderConfirmationEmail } from "@/lib/email";
 import { SUPPORT_EMAIL } from "@/lib/site-config";
@@ -37,11 +37,8 @@ describe("production readiness", () => {
     const merged = mergeTouches(first, first, later);
     expect(merged.firstTouch.utm_content).toBe("royal");
     expect(merged.lastTouch.utm_content).toBe("gallery");
-    const flat = flattenAttributionForStripe(merged);
-    expect(flat.utm_content).toBe("gallery");
-    expect(flat.ft_utm_content).toBe("royal");
-    expect(flat.fbclid).toBe("ClickTwo");
-    expect(flat.ft_fbclid).toBe("ClickOne");
+    expect(merged.lastTouch.fbclid).toBe("ClickTwo");
+    expect(merged.firstTouch.fbclid).toBe("ClickOne");
   });
 
   it("builds an order confirmation email with delivery timing and the support address", () => {

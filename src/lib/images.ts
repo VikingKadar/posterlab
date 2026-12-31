@@ -20,7 +20,7 @@ export function watermarkSvg(width: number, height: number): string {
  * Low-resolution watermarked JPEG shown before payment. Long edge is at most 800px
  * (locked preview spec), so it cannot be reused as a print master.
  */
-export async function toWatermarkedPreview(input: Buffer): Promise<Buffer> {
+export async function toWatermarkedPreview(input: Buffer, dedication = false): Promise<Buffer> {
   const metadata = await sharp(input, { failOn: "none" }).rotate().metadata();
   const sourceWidth = metadata.width ?? PRODUCT.previewMaxEdge;
   const sourceHeight = metadata.height ?? PRODUCT.previewMaxEdge;
@@ -32,8 +32,11 @@ export async function toWatermarkedPreview(input: Buffer): Promise<Buffer> {
     .resize(width, height, { fit: "fill" })
     .png()
     .toBuffer();
+  // The local C5 caption uses the bottom 360 pixels of the 2336px master.
+  // Keep the text legible while marking the portrait above it.
+  const markedHeight = dedication ? Math.max(1, Math.floor(height * (1 - 360 / 2336))) : height;
   return sharp(resized)
-    .composite([{ input: Buffer.from(watermarkSvg(width, height)), top: 0, left: 0 }])
+    .composite([{ input: Buffer.from(watermarkSvg(width, markedHeight)), top: 0, left: 0 }])
     .jpeg({ quality: 72 })
     .toBuffer();
 }

@@ -1,6 +1,6 @@
 import { AppError } from "@/lib/errors";
 import { getFrame, PRODUCT, quoteOrder, type OrderSelection } from "@/lib/product";
-import type { ShippingAddress } from "@/lib/types";
+import type { OrderAmounts, ShippingAddress } from "@/lib/types";
 
 export type ArteloDesign = {
   sourceImage: { url: string };
@@ -84,6 +84,7 @@ export function buildArteloCreateOrder(input: {
   artworkUrl: string;
   isTestOrder: boolean;
   selection: OrderSelection;
+  amounts?: OrderAmounts;
   styleName?: string;
 }): ArteloCreateOrderRequest {
   const quote = quoteOrder(input.selection, input.styleName);
@@ -98,7 +99,7 @@ export function buildArteloCreateOrder(input: {
     orderId: input.orderId,
     createdAt: input.createdAt,
     currency: "USD",
-    total: quote.valueDollars,
+    total: input.amounts ? input.amounts.subtotalCents / 100 : quote.valueDollars,
     shippingCost: 0,
     tax: 0,
     isTestOrder: input.isTestOrder,
@@ -121,7 +122,7 @@ export function buildArteloCreateOrder(input: {
       {
         orderItemId: `${input.orderId}-1`.slice(0, 40),
         quantity: quote.frameCount,
-        unitPrice: quote.arteloUnitPriceDollars,
+        unitPrice: input.amounts ? input.amounts.physicalCents / (100 * quote.frameCount) : quote.arteloUnitPriceDollars,
         productInfo: framedProduct,
       },
     ],
@@ -137,7 +138,7 @@ export async function createArteloOrder(
   fetchImpl: typeof fetch = fetch,
 ): Promise<ArteloOrderResult> {
   const mode = resolveArteloMode();
-  const payload: ArteloCreateOrderRequest = { ...body, isTestOrder: mode.isTestOrder };
+  const payload: ArteloCreateOrderRequest = { ...body, isTestOrder: body.isTestOrder || mode.isTestOrder };
   if (mode.mode === "mock") {
     return {
       mode: "mock",
@@ -183,7 +184,7 @@ export async function createArteloOrder(
     mode: "api",
     id: parsed.id,
     status: parsed.status ?? "unknown",
-    isTestOrder: mode.isTestOrder,
+    isTestOrder: payload.isTestOrder,
     orderId: parsed.orderId ?? payload.orderId,
   };
 }

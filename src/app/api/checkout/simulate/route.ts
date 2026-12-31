@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { AppError } from "@/lib/errors";
+import { testShipping } from "@/app/checkout/mock/test-shipping";
+import { flowsEnabled } from "@/lib/flows-mode";
 import { fulfillPaidPreview } from "@/lib/fulfillment";
-import { jsonError } from "@/lib/http";
-import { isJobId } from "@/lib/ids";
-import { readJob } from "@/lib/jobs";
+import { assertMockCheckoutVersion, mockCheckoutEnabled } from "@/lib/mock-checkout";
+import { previewError, previewHeaders, requireOwnedPreview } from "@/lib/preview-access";
 import { parseShippingAddress } from "@/lib/shipping";
 
 export const runtime = "nodejs";
@@ -12,32 +13,29 @@ export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
   try {
-    if (process.env.STRIPE_SECRET_KEY) {
-      throw new AppError("Simulated checkout is off while Stripe is configured.", 403);
+    if (!mockCheckoutEnabled()) {
+      throw new AppError("Test checkout is unavailable with these payment, printing or email settings.", 403);
     }
-    const body = (await request.json()) as { previewId?: string; shipping?: unknown };
-    const previewId = body.previewId ?? "";
-    if (!isJobId(previewId)) throw new AppError("Preview not found.", 404);
-    const job = await readJob(previewId);
-    if (!job) throw new AppError("Preview not found.", 404);
-    if (!job.checkout || job.checkout.mode !== "mock") {
-      throw new AppError("Start checkout first so the offer is confirmed.", 409);
-    }
-    const shipping = parseShippingAddress(body.shipping);
+    const body = (await request.json()) as { previewId?: string; version?: unknown; shipping?: unknown };
+    const job = await requireOwnedPreview(body.previewId);
+    assertMockCheckoutVersion(job.checkout, body.version);
+    // The local flow never uses browser-supplied contact details.
+    const shipping = parseShippingAddress(flowsEnabled() ? testShipping : body.shipping);
     const result = await fulfillPaidPreview({
-      previewId,
+      previewId: job.id,
       stripeSessionId: job.checkout.sessionId,
+      mockCheckoutVersion: job.checkout.eventId,
       shipping,
       checkoutMode: "mock",
     });
     if (!result.ok) {
-      return NextResponse.json({ error: result.error }, { status: result.retry ? 502 : 400 });
+      return NextResponse.json({ error: result.error }, { status: result.retry ? 502 : 400, headers: previewHeaders });
     }
     return NextResponse.json({
       ok: true,
       redirect: `/success?session_id=${encodeURIComponent(job.checkout.sessionId)}`,
-    });
+    }, { headers: previewHeaders });
   } catch (error) {
-    return jsonError(error);
+    return previewError(error);
   }
 }

@@ -25,7 +25,7 @@ export function stripFrontmatter(markdown: string): string {
   if (!markdown.startsWith("---")) return markdown;
   const end = markdown.indexOf("\n---", 3);
   if (end === -1) return markdown;
-  return markdown.slice(end + 4).replace(/^\n+/, "");
+  return markdown.slice(end + 4).replace(/^[\r\n]+/, "");
 }
 
 export function frontmatterField(markdown: string, key: string): string | undefined {

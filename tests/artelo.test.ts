@@ -127,5 +127,8 @@ describe("artelo orders", () => {
     );
     expect(result).toMatchObject({ mode: "api", id: "order-1", isTestOrder: true });
     expect(seen).toMatchObject({ isTestOrder: true, total: 99 });
+    process.env.ARTELO_ALLOW_LIVE_ORDERS = "true";
+    await createArteloOrder(buildArteloCreateOrder({ ...base, isTestOrder: true, selection: { frame: "black", pack: "single", digitalBump: false } }), fetchImpl);
+    expect(seen).toMatchObject({ isTestOrder: true });
   });
 });

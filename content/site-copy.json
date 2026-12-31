@@ -27,6 +27,30 @@
     },
     "seo_plan": "docs/seo/keyword-map-and-internal-links.md"
   },
+  "collection_examples": {
+    "pets": {
+      "title": "Pet portraits",
+      "description": "Compare five portrait styles for dogs and cats, from a dark gallery background to a playful chef’s hat.",
+      "tip": "Start with a favorite expression. Look for a photo with clear eyes and space around both ears."
+    },
+    "men": {
+      "title": "Portraits for him",
+      "description": "Explore five portrait ideas for him, from a morning on the lake to an afternoon at the grill.",
+      "tip": "Think of a place where he feels at home. A candid photo with his face in even light can capture that feeling."
+    },
+    "memorial": {
+      "title": "Pet memorial portraits",
+      "description": "Browse five ways to remember a pet, including a sunlit meadow and a quiet spot by the window.",
+      "tip": "A familiar pose can mean more than a perfect photo. Look for the tilt of a head or the way they liked to rest."
+    },
+    "label": "Example portrait",
+    "status": "These AI-assisted examples are for browsing only. Photo uploads and orders are unavailable here.",
+    "test_status": "The test store uses a photo effect and a watermark. No real orders.",
+    "more": "See more examples",
+    "help": "Contact Posterlab",
+    "privacy": "Privacy",
+    "collections": "Portrait collections"
+  },
   "announcement_bar": {
     "_condition": "Show only with a verified, real order-by date.",
     "text": "Valentine's delivery: order by {{ORDER_BY_DATE}} · Free US shipping · Framed 12×16\" for $99"
@@ -270,6 +294,22 @@
     },
     "checkout": {
       "title": "Your order",
+      "test": {
+        "title": "Review your test order",
+        "preview": "This watermarked preview uses a built-in photo filter. AI painting is off.",
+        "pair": "Two copies of the same portrait in matching frames, for one address.",
+        "file": "Optional. One digital file per order, even with two framed copies.",
+        "frame": "One framed portrait",
+        "frames": "Two matching portraits",
+        "file_line": "Digital file",
+        "total": "Test total (USD)",
+        "charges": "This test does not calculate shipping or tax.",
+        "details": "Sample contact details",
+        "notice": "Test only. No charge, email or shipment.",
+        "receipt": "Test order complete",
+        "receipt_help": "No payment was taken. Nothing will be printed, shipped or emailed.",
+        "card": "Preview the sample card for this test portrait."
+      },
       "options": {
         "single": {
           "title": "One framed portrait",
@@ -399,7 +439,7 @@
       "meta_title": "Oil-Painting Style Pet Portrait, Framed | Posterlab",
       "meta_description": "Preview your dog or cat in The Gallery, a classic oil-painting style with warm light and deep shadows. A framed 12×16\" portrait is $99.",
       "h1": "The Gallery: a classic oil-painting style for your pet.",
-      "subhead": "Deep shadows, warm light, a face that looks like it's hung in a museum for a century. Framed 12×16\", $99.",
+      "subhead": "Warm light catches the eyes and soft fur against a dark background.",
       "cta": "Preview in The Gallery",
       "faq": [
         {
@@ -440,7 +480,7 @@
       "meta_title": "Modern Minimalist Pet Portrait, Framed | Posterlab",
       "meta_description": "Preview your dog or cat in The Scandinavian, a minimalist style with soft light and a pale background. A framed 12×16\" portrait is $99.",
       "h1": "The Scandinavian: a modern, minimalist pet portrait.",
-      "subhead": "Warm white space and clean lines, designed in Sweden for light, modern homes. Framed 12×16\", $99.",
+      "subhead": "Soft light and a pale background keep the focus on your pet’s face.",
       "cta": "Preview in The Scandinavian",
       "faq": [
         {
@@ -481,7 +521,7 @@
       "meta_title": "Royal Pet Portrait, Framed 12×16\" | Posterlab",
       "meta_description": "See The Royal, a playful pet portrait style for dogs and cats. Compare black and natural oak frames for a 12×16\" portrait at $99.",
       "h1": "The Royal: your pet, finally given their title.",
-      "subhead": "Medals, collar, dignity intact. Funny for a second, then strangely majestic. Framed 12×16\", $99.",
+      "subhead": "A velvet jacket with gold trim for the pet who runs the house.",
       "cta": "Preview in The Royal",
       "faq": [
         {

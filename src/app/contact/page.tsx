@@ -12,7 +12,7 @@ export default function ContactPage() {
     <main className="mx-auto max-w-2xl px-5 py-10">
       <h1 className="font-serif text-h1 text-balance">Contact</h1>
       <p className="mt-3 text-umber">
-        Write to us about a preview, an order, or a damaged portrait. We reply within 1–2 business days.
+        Write to us about a preview, a payment, an order, or a damaged portrait.
       </p>
       <p className="mt-4">
         <a className="font-semibold underline underline-offset-4" href={`mailto:${SUPPORT_EMAIL}`}>
@@ -27,7 +27,11 @@ export default function ContactPage() {
         {COMPANY.country}
       </p>
       <p className="mt-6 text-small text-umber">
-        Include your order number if you have one. For a damaged or misprinted portrait, attach a photo within 14 days of delivery.
+        Include your order number if you have one. If a payment is unclear, please don’t pay again.
+        Don’t email card details, passwords, private links, or original photos.
+      </p>
+      <p className="mt-3 text-small text-umber">
+        For a damaged or misprinted portrait, report the issue within 14 days of delivery.
       </p>
     </main>
   );

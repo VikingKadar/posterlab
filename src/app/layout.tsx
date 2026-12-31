@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import { Analytics } from "@/components/analytics";
 import { CutoffBanner } from "@/components/cutoff-banner";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
@@ -8,6 +7,10 @@ import { allowIndexing, integrationStatus } from "@/lib/env";
 import { instrumentSans, newsreader } from "@/lib/fonts";
 import { copy } from "@/lib/copy";
 import { siteUrl } from "@/lib/seo";
+import { studioEnabled } from "@/lib/studio-mode";
+import { flowsEnabled } from "@/lib/flows-mode";
+import { CollectionShell } from "@/components/storefront/shell";
+import { ShopOnly } from "@/components/storefront/shop-only";
 import "./globals.css";
 
 export const dynamic = "force-dynamic";
@@ -45,15 +48,13 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <a className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:bg-ink focus:px-4 focus:py-2 focus:text-paper" href="#content">
           Skip to content
         </a>
-        <Analytics
-          metaPixelId={process.env.NEXT_PUBLIC_META_PIXEL_ID ?? ""}
-          posthogKey={process.env.NEXT_PUBLIC_POSTHOG_KEY ?? ""}
-        />
+        {studioEnabled() ? <div id="content">{children}</div> : flowsEnabled() ? <CollectionShell>{children}</CollectionShell> : <>
         <TestBanner status={integrationStatus()} />
-        <CutoffBanner />
-        <SiteHeader />
+        <ShopOnly offer><CutoffBanner /></ShopOnly>
+        <ShopOnly><SiteHeader /></ShopOnly>
         <div id="content">{children}</div>
-        <SiteFooter />
+        <ShopOnly><SiteFooter /></ShopOnly>
+        </>}
       </body>
     </html>
   );

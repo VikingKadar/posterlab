@@ -36,6 +36,9 @@ yarn-error.log*
 
 # local uploads, previews, and print files
 .data/
+/lab/photos/
+/lab/output/
+/lab/reviews/
 
 # vercel
 .vercel

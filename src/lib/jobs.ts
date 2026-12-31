@@ -16,12 +16,10 @@ export function withJobLock<T>(id: string, task: () => Promise<T>): Promise<T> {
   }
   const previous = locks.get(id) ?? Promise.resolve();
   const current = previous.then(task, task);
-  locks.set(
-    id,
-    current.finally(() => {
-      if (locks.get(id) === current) locks.delete(id);
-    }),
-  );
+  // Only the caller owns the rejection. A settled tail must release its own slot.
+  const release = () => { if (locks.get(id) === tail) locks.delete(id); };
+  const tail = current.then(release, release);
+  locks.set(id, tail);
   return current;
 }
 
@@ -86,18 +84,28 @@ export function paidSessionFor(job: PreviewJob, sessionId: string): PaidSession 
   return job.paidSessions?.find((paid) => paid.sessionId === sessionId);
 }
 
+/** A second payment is evidence for support, never authority over the first order. */
+export function isPrimaryPayment(job: PreviewJob, sessionId: string): boolean {
+  return Boolean(sessionId && job.paidAt && !job.paymentHold && job.checkout?.sessionId === sessionId && !paidSessionFor(job, sessionId)?.needsReview);
+}
+
+/** A missing delivery signal never starts the paid retention clock. */
+export function purchasedFilesAvailable(job: PreviewJob, now = Date.now()): boolean {
+  return !job.deliveredAt || purchasedDeleteAfter(new Date(job.deliveredAt)).getTime() > now;
+}
+
 export function toPublicPreview(job: PreviewJob, sessionId?: string): PublicPreview {
   const style = isStyleId(job.styleId) ? getStyle(job.styleId) : undefined;
   const paid = Boolean(job.paidAt);
   const session = sessionId ? paidSessionFor(job, sessionId) : undefined;
   const selection = session?.selection ?? job.checkout?.selection ?? null;
   const digitalBump = selection?.digitalBump ?? false;
-  const needsReview = session?.needsReview ?? Boolean(job.needsReview);
-  const deleteAfter = paid
-    ? job.deliveredAt
-      ? purchasedDeleteAfter(new Date(job.deliveredAt)).toISOString()
-      : null
-    : job.deleteAfter;
+  const primary = Boolean(sessionId && isPrimaryPayment(job, sessionId));
+  const needsReview = Boolean(session && !primary);
+  const canDownload = primary && purchasedFilesAvailable(job) && !job.refundRequestedAt &&
+    !job.cancelledAt && job.fulfillmentStatus !== "cancelled";
+  const deadline = retentionDeadline(job);
+  const deleteAfter = deadline !== null && Number.isFinite(deadline) ? new Date(deadline).toISOString() : null;
   return {
     id: job.id,
     createdAt: job.createdAt,
@@ -109,9 +117,9 @@ export function toPublicPreview(job: PreviewJob, sessionId?: string): PublicPrev
     errorCode: job.errorCode,
     hasPreview: Boolean(job.preview),
     paid,
-    fulfillmentStatus: job.fulfillmentStatus,
-    fulfillmentError: job.fulfillmentError,
-    artelo: job.artelo
+    fulfillmentStatus: primary ? job.fulfillmentStatus : "idle",
+    fulfillmentError: primary ? job.fulfillmentError : undefined,
+    artelo: primary && job.artelo
       ? {
           mode: job.artelo.mode,
           id: job.artelo.id,
@@ -120,58 +128,130 @@ export function toPublicPreview(job: PreviewJob, sessionId?: string): PublicPrev
         }
       : null,
     checkoutMode: job.checkout?.mode ?? null,
-    checkoutSessionId: session?.sessionId ?? job.checkout?.sessionId ?? null,
+    checkoutSessionId: primary ? sessionId! : null,
     previewNum: job.previewNum ?? null,
     previewsLeft: Math.max(0, PRODUCT.previewsPerVisitor - (job.previewNum ?? 1)),
     loadTimeMs: job.loadTimeMs ?? null,
-    giftRevealReady: Boolean(paid && job.giftReveal),
-    digitalFileReady: Boolean(paid && (digitalBump || selection?.digitalOnly) && job.print),
+    giftRevealReady: Boolean(canDownload && job.giftReveal),
+    digitalFileReady: Boolean(canDownload && (digitalBump || selection?.digitalOnly) && job.print),
     orderSelection: selection,
     needsReview,
-    purchaseEventId: paid ? job.orderTracking?.purchaseEventId ?? null : null,
-    expectedDelivery: paid ? job.expectedDelivery ?? null : null,
+    purchaseEventId: primary ? job.orderTracking?.purchaseEventId ?? null : null,
+    expectedDelivery: primary ? job.expectedDelivery ?? null : null,
   };
 }
 
-/**
- * Deletes customer files when due.
- * - Unpurchased: default 48h after creation (configurable 24–72h).
- * - Purchased: 30 days after the delivery date was recorded. Until then the job is kept.
- * Safe to call from the daily Vercel Cron and opportunistically when a preview starts.
- */
-export async function purgeExpiredCustomerFiles(now = new Date()): Promise<{ jobs: number; files: number }> {
-  let jobs = 0;
-  let files = 0;
-  for (const job of await listJobs()) {
-    if (job.status === "processing" || job.fulfillmentStatus === "generating") continue;
+function retentionDeadline(job: PreviewJob): number | null {
+  if (job.paidAt) return job.deliveredAt ? purchasedDeleteAfter(new Date(job.deliveredAt)).getTime() : null;
+  const recorded = Date.parse(job.deleteAfter);
+  const maximum = unpurchasedDeleteAfter(new Date(job.createdAt)).getTime();
+  return Number.isFinite(recorded) ? Math.min(recorded, maximum) : maximum;
+}
 
-    let due: number;
-    if (job.paidAt) {
-      if (!job.deliveredAt) continue;
-      due = purchasedDeleteAfter(new Date(job.deliveredAt)).getTime();
-    } else {
-      const recorded = Date.parse(job.deleteAfter);
-      due = Number.isFinite(recorded)
-        ? recorded
-        : unpurchasedDeleteAfter(new Date(job.createdAt)).getTime();
-    }
-    if (due > now.getTime()) continue;
+type PurgeResult = {
+  jobs: number;
+  files: number;
+  failedFiles?: number;
+  failedJobs?: number;
+  heldJobs?: number;
+  awaitingDigitalDelivery?: number;
+};
 
-    const paths = [
-      ...job.uploads.map((file) => file.relativePath),
-      job.originalPreview?.relativePath,
-      job.preview?.relativePath,
-      job.print?.relativePath,
-      job.giftReveal?.relativePath,
-    ].filter((value): value is string => Boolean(value));
+const fileFields = ["originalPreview", "preview", "print", "giftReveal"] as const;
 
-    for (const relativePath of paths) {
-      // Object files (uploads, previews, prints, gifts) live in private object storage.
-      await deleteDataFile(relativePath).catch(() => undefined);
-      files += 1;
-    }
-    await deleteJob(job.id);
-    jobs += 1;
+/** Call only under the job lock. Only confirmed paths may be forgotten. */
+async function removeFiles(job: PreviewJob, result: PurgeResult, uploadsOnly: boolean): Promise<boolean> {
+  const paths = new Set(job.uploads.map((upload) => upload.relativePath));
+  for (const field of fileFields) {
+    const file = job[field];
+    if (!file) continue;
+    if (uploadsOnly) paths.delete(file.relativePath);
+    else paths.add(file.relativePath);
   }
-  return { jobs, files };
+  const cleared = new Set<string>();
+  for (const path of paths) {
+    try {
+      const state = await deleteDataFile(path);
+      if (state !== "deleted" && state !== "missing") throw new Error("Unconfirmed removal");
+      if (state === "deleted") result.files++;
+      cleared.add(path);
+    } catch {
+      // Preserve the path for the next sweep. Do not log paths or provider messages.
+      result.failedFiles = (result.failedFiles ?? 0) + 1;
+    }
+  }
+  if (cleared.size) {
+    job.uploads = job.uploads.filter((upload) => !cleared.has(upload.relativePath));
+    for (const field of fileFields) {
+      if (job[field] && cleared.has(job[field].relativePath)) delete job[field];
+    }
+    // Checkpoint before deleting metadata, including if the metadata delete later fails.
+    await writeJob(job);
+  }
+  return cleared.size === paths.size;
+}
+
+/** Called under the preview lock after persisting the finished portrait. */
+export async function removeProcessedUploads(job: PreviewJob): Promise<void> {
+  const result = { jobs: 0, files: 0 };
+  try {
+    if (await removeFiles(job, result, true)) return;
+  } catch {
+    // Keep a finished preview usable even when its cleanup checkpoint failed.
+  }
+  console.error("[preview] upload cleanup incomplete, retry required");
+}
+
+function cleanupAction(job: PreviewJob, now: number) {
+  const due = retentionDeadline(job);
+  const expired = due !== null && (!Number.isFinite(due) || due <= now);
+  if (job.needsReview || job.paidSessions?.some((payment) => payment.needsReview || !job.paidAt) ||
+      (job.refundRequestedAt && !job.refundId)) return expired ? "hold" : "skip";
+  if (expired) {
+    if (!Number.isFinite(due) || job.status === "processing" || job.fulfillmentStatus === "generating") return "hold";
+    return "purge";
+  }
+  if (job.uploads.length && job.status === "ready" && job.previewCompletedAt && job.originalPreview && job.preview) {
+    return "uploads";
+  }
+  return "skip";
+}
+
+/** Cron and preview starts can overlap. A stale list entry never authorizes deletion. */
+export async function purgeExpiredCustomerFiles(now = new Date()): Promise<PurgeResult> {
+  const result: PurgeResult = { jobs: 0, files: 0 };
+  const time = now.getTime();
+  if (!Number.isFinite(time)) throw new Error("Invalid cleanup time");
+  for (const candidate of await listJobs()) {
+    if (candidate.paidAt && !candidate.deliveredAt && candidate.checkout?.selection.digitalOnly &&
+        purchasedDeleteAfter(new Date(candidate.paidAt)).getTime() <= time) {
+      // Flag overdue uncollected purchases. Payment itself cannot prove file delivery.
+      result.awaitingDigitalDelivery = (result.awaitingDigitalDelivery ?? 0) + 1;
+    }
+    try {
+      if (cleanupAction(candidate, time) === "skip") continue;
+      await withJobLock(candidate.id, async () => {
+        const job = await readJob(candidate.id);
+        if (!job) return;
+        const action = cleanupAction(job, time);
+        if (action === "skip") return;
+        if (action === "hold") {
+          result.heldJobs = (result.heldJobs ?? 0) + 1;
+          return;
+        }
+        if (!(await removeFiles(job, result, action === "uploads"))) {
+          result.failedJobs = (result.failedJobs ?? 0) + 1;
+          return;
+        }
+        if (action === "purge") {
+          await deleteJob(job.id);
+          result.jobs++;
+        }
+      });
+    } catch {
+      // A single unavailable object or job store must not strand unrelated work.
+      result.failedJobs = (result.failedJobs ?? 0) + 1;
+    }
+  }
+  return result;
 }
